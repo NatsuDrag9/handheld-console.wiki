@@ -105,6 +105,26 @@ Wiki pages and sections
 
 -->
 
+<!-- Architecture description -- No Game state machine
+
+Sequence:
+1. Configure system peripherals (GPIO, UART, FPU, DMA, etc)
+2. Configure console peripherals
+3. Display welcome screen
+4. Call oled_menu_handle_input() to poll for joystick input during menu navigation - not sure whether to include this in architecture
+4. Display main menu to select games
+5. Based on selected game, start game loop
+6. Initialize selected game's game engine struct
+
+Game Loop:
+1. Start game loop
+2.
+
+
+
+
+-->
+
 <!-- Web-app
 1. Home Page
     - Introduction:
