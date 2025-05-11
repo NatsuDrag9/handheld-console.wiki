@@ -1,1 +1,145 @@
 Welcome to the handheld-console wiki!
+
+<!--
+Wiki pages and sections
+
+1. Home Page
+    - Introduction:
+        - Introduce the purpose of this guide
+        - A brief description about the project
+        - Inspired by GameTigerConsole
+        - Links to other pages based on reader category -- players, developers and recruiters / potential employers
+        - Link to the https://github.com/NatsuDrag9/multiplayer-arcade/wiki
+        - Any note
+    - Credits and References
+
+2. Developers
+    - A short introduction page describing what the purpose of Developers chapter (a guide) and its pages
+
+    Add table of contents at the top of each page mentioned below
+    - Hardware setup description
+        - Board -- STM32
+        - Peripherals:
+            - Buttons -- Pause / Resume, STOP, D-PAD, Joystick
+            - Multimedia -- Audio jack, Speaker, LCD
+            - Misc -- USB interface to charge and flash
+            - Power -- Batteries, Power module pcb, BMS
+            - WiFi shield -- ESP32 node mcu
+        - At some point later, create two categories of components - one in the final pcb and one used in prototype
+        - When PCB is ready, create a good documentation of PCB here
+    - Software
+        - Architecture -- Need to create this in PPT
+        - Design -- Write a short intro about this page.
+            Don't forget to add a link to implementation of the corresponding module
+            - main.c (System Coordinator):
+                - Initializes peripherals
+                - Handles the main game loop
+                - Switches between menu and game modes
+                - Manages WiFi communication triggers
+            - Game Engine Module (game_engine.h/.c):
+                - Holds function pointers for game-specific logic
+                - Maintains base game state (score, lives, paused, etc.)
+                - Handles countdown and game exit signals
+                - Games chosen
+            - Display & Menu System (oled_show_screen(), oled_menu_handle_input()):
+                - Manages transitions between welcome, menu, and game screens
+                - Provides visual feedback and selection logic
+            - Input System
+                - Reads and debounces joystick and D-pad input
+                - Wraps input into structs (JoystickStatus, DPAD_STATUS) and routes them to game logic
+            - Audio System
+                - Plays sounds based on user or game actions
+                - Uses pre-defined tones or effects
+            - WiFi Communication Module (need to change this I am not using AT commands. Instead, I've switched to ESP-IDF and esp_web_socket)
+                - Uses AT commands over UART to communicate with ESP32
+                - Manages states (AT_STATE_IDLE, WAITING_CWLAP, etc.)
+                - Periodically scans for networks and processes responses
+            - Sprite layer -- Why was it required and how did it help me?
+            - Driver Abstraction Layer -- An abstraction layer over HAL and 3rd party firmware to ensure testability. The game engine core logic uses this layer to interact with the hardware
+            - Bootloader/Updater (write after implementing) - Allows firmware or game updates via USB/WiFi
+            - Utilities - Logs, helpers, etc.
+            - Debugging (for PCB) -- To Do
+        - Implementation:
+            - Game Engine
+            - Menu System
+            - Inputs and debouncing
+            - Audio System -- jack + speaker
+            - WiFi communication module -- espressif, ESP-IDF and esp32 script
+            - Driver abstraction layer (I'm adding whatever came to my mind at this point. Choose what's actually done)
+                - Display -- Mention about 3rd party firmware used, modifications done to it by me with reasoning and the abstraction layer that I created over it, reason to drop double-buffering and choosing dirty-rectangle
+                - Audio
+                - WiFi
+                - Joystick
+                - D-Pad
+                - Power
+            - Sprite layer -- implementation details
+            - Multiplayer logic -- Just mention that game state processing will be handled by web-socket server pc.
+        - Testing -- Unit testing using UNITY
+3. Recruiters
+    - TLDR
+        - Technologies used in web-app and handheld console:
+            - Web-App
+                - Frontend
+                    - NextJS due to its
+                    - UI style
+                    - Reusable components and Modular design
+                - Backend
+                    - web socket server
+                    - http server
+                - Deployment
+                    -
+    - Project Overview
+    - Architecture
+        - Core embedded -- A short description about the handheld console architecture. Paste the image of Handheld Console Architecture flow
+        - Embedded + Fullstack -- A short description about full stack architecture. Paste the image of communication -- web-socket and web server server-client interaction where web-app and handheld console are clients. Game state computed on server
+    - Challenges Faced - Pick 3-4 most difficult challenges from web-app wiki and handheld console wiki together
+
+4. Challenges Faced
+    - Software -- Mention all the challenges
+        - Architectural changes
+        - Design chnages (especially the phase during LCD, audio and WiFi (from AT commands to ))
+        - Testing challenges
+        -
+    - PCB design and hardware (To Do)
+
+
+-->
+
+<!-- Web-app
+1. Home Page
+    - Introduction:
+        - Introduce the purpose of this guide
+        - A brief description about the project
+        - Extention to TetrisMultiplayer project
+        - Links to other pages based on reader category -- players, developers and recruiters / potential employers
+        - Link to https://github.com/NatsuDrag9/handheld-console/wiki
+        - Any note
+    - Credits and References
+2. Developers
+    - Software
+        - Architecture
+        - Design
+        - Testing
+    - Testing
+
+3. Recruiters
+    - TLDR
+        - Technologies used in web-app and handheld console:
+            - Web-App
+                - Frontend
+                    - NextJS due to its
+                    - UI style
+                    - Reusable components and Modular design
+                - Backend
+                    - web socket server
+                    - http server
+                - Deployment
+                    -
+    - Project Overview
+    - Architecture
+        - Core embedded -- A short description about the handheld console architecture. Paste the image of Handheld Console Architecture flow
+        - Embedded + Fullstack -- A short description about full stack architecture. Paste the image of communication -- web-socket and web server server-client interaction where web-app and handheld console are clients. Game state computed on server
+    - Challenges Faced - Pick 3-4 most difficult challenges from web-app wiki and handheld console wiki together
+
+4. Challenges Faced
+ -->
