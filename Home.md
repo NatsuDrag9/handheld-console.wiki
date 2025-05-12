@@ -1,5 +1,39 @@
 Welcome to the handheld-console wiki!
 
+# Introduction
+
+The Handheld Console, coupled with [Multiplayer Arcade](https://github.com/NatsuDrag9/multiplayer-arcade), provides a fun cross-platform multiplayer gaming experience. This is a portable retro-gaming console that allows users to connect and play with opponents in real-time over the same WiFi network. Programmed in C, the device is powered by STM32F413ZH and uses ESP32 WROOM to connect to WiFi access points.
+
+Here, you'll find detailed documentation on the software architecture, design, and hardware implementation helping players, developers, and recruiters/employers understand and work with the project.
+
+## Key Features
+
+- Real-time multiplayer gaming over WiFi
+- Portable retro-gaming console design
+- STM32F413ZH microcontroller with ESP32 WiFi
+- Cross-platform compatibility with web-based games
+- Multiple classic games included
+
+## Getting Started
+
+- **Players**: Check out the [Player Guide](Players.md) for setup instructions
+- **Developers**: View the [Developer Documentation](Developers.md) for technical details
+- **Recruiters**: See the [Project Overview](Recruiters.md) for a high-level summary
+
+# Credits and References
+
+This project uses Afiskon's STM32 display drivers - [ILI9341](https://github.com/afiskon/stm32-ili9341) and [SSD1306](https://github.com/afiskon/stm32-ssd1306). For this project, I modified the ILI9341 display driver to use DMA for data transfer instead of polling during SPI transmission, improving performance and reducing CPU load.
+
+This project was inspired by [Harishankar](https://github.com/codetiger) and [Ashish Patil](https://github.com/code2k13)'s [Game Tiger](https://github.com/codetiger/GameTiger) console.
+
+# Credits And References
+
+This project uses Afiskon's STM32 display drivers - [ILI9341](https://github.com/afiskon/stm32-ili9341) and [SSD1306](https://github.com/afiskon/stm32-ssd1306). For my project, I modified the ILI9341 display driver to use DMA to transfer data instead of polling during SPI transmission.
+
+Valuable help from members of `#projects-advice` channel in [Embedded Engineering - Amulius](https://discord.gg/Ksz6fmxz) discord server.
+
+Finally, this project was inspired by [Harishankar](https://github.com/codetiger) and [Ashish Patil](https://github.com/code2k13)'s [Game Tiger](https://github.com/codetiger/GameTiger).
+
 <!--
 Wiki pages and sections
 
