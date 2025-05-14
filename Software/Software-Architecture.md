@@ -1,164 +1,59 @@
-<!-- Complete Game Architecture Description
-System Initialization
-
-System Configuration
-
-HAL_Init() initializes the hardware abstraction layer
-System_Init() configures core system components (clock, flash, etc.)
-console_peripherals_init() initializes all hardware peripherals
-
-
-Peripheral Initialization
-
-Display (OLED/LCD)
-Input devices (Joystick, D-pad, Push buttons)
-Audio system
-Communication interfaces (Serial/UART for WiFi)
-
-
-
-User Interface Flow
-
-Welcome Sequence
-
-oled_show_screen(SCREEN_WELCOME) displays welcome message
-Short delay for user to see welcome screen
-
-
-Menu System
-
-oled_show_screen(SCREEN_MENU) displays the main menu
-Menu items stored in current_menu array with title and screen type
-Display shows scrollable menu with cursor selection
-
-
-Input Handling in Menu
-
-oled_menu_handle_input() polls for joystick/D-pad input
-Up/down navigation handled by handle_menu_navigation()
-Selection handled by handle_menu_selection()
-Status bar with WiFi connection indicator updated periodically
-
-
-
-Game Engine Architecture
-
-Game Engine Initialization
-
-When a game is selected, game_engine_init() is called
-Initializes base game state (score, lives, pause state)
-Calls game-specific initialization function through function pointer
-
-
-Game Loop (Complete)
-
-Input Processing
-
-joystick_get_status() or d_pad_get_status() based on game type
-pb1_get_state() and PB_Driver_ReadPin2() for button controls
-Button 1 toggles pause state
-Button 2 (short press) resets game
-Button 2 (long press) returns to main menu
-
-
-State Update
-
-game_engine_update() updates game state based on input
-Calls game-specific update function through function pointer
-Updates only when game is not paused and not in game over state
-
-
-Rendering
-
-game_engine_render() handles display updates
-Uses dirty rectangle optimization (only redraws changed areas)
-Forces full refresh on state changes (pause, game over)
-Draws status bar with score and lives
-Calls game-specific render function
-Overlays pause or game over messages when needed
-
-
-Game Over Handling
-
-game_engine_render_countdown() displays countdown after game over
-Automatically returns to main menu after countdown expires
-game_engine_cleanup() releases resources
-
-
-
-
-Game Engine Cleanup
-
-Called when exiting a game
-Calls game-specific cleanup function
-
-
-
-Display System
-
-Rendering Optimization
-
-Uses dirty rectangle rendering instead of double-buffering
-Only redraws changed areas of the screen for better performance
-Forces full screen refresh on major state changes
-
-
-Status Bar
-
-Shows WiFi connection status
-Displays game score and lives during gameplay
-Updated at regular intervals
-
-
-
-WiFi Communication
-
-Serial Communication
-
-Uses UART to communicate with ESP32 module
-Periodically scans for WiFi networks when not connected
-Connection status displayed in status bar
-
-
-AT Command Processing
-
-State machine for AT command handling
-Processes responses asynchronously -->
-
-<!-- Game Loop Flow in Detail
-1. Main Loop Entry (in main.c)
-   - Check if game is active with oled_is_game_active()
-   - If active, call oled_run_game()
-   - If not active, handle menu input
-
-2. Game Loop (in oled_run_game())
-   - Throttle game updates using FRAME_RATE constant
-   - Get current game engine based on selected menu item
-   - Process in following sequence:
-
-3. Button Action Handling (handle_game_button_actions())
-   - Check for reset request (short Button 2 press)
-   - Check for return to menu request (long Button 2 press)
-   - Exit early if returning to menu
-
-4. Game State Processing (process_game_loop())
-   - Get input from appropriate controller (joystick or D-pad)
-   - Update game state with controller input
-   - Update status bar with score/lives
-   - Render the game with optimizations
-
-5. Game Over Handling (handle_game_over())
-   - If game over and countdown finished, clean up and return to menu
-   - Otherwise continue game loop
-
-6. Frame Rate Control
-   - Track last frame time to maintain consistent game speed
-
- -->
-
 ## Handheld Console Software Architecture
 
 This page describe the software architecture with flow diagrams wherever applicable.
+
+### System Overview
+
+The handheld console software follows a **modular architecture** with clear separation of concerns between different functional modules. The design emphasizes modularity, reusability, and maintainability.
+
+### Modular Design
+
+The system comprises of the following modules:
+
+- **System Initialization Module** - Initializes the core system peripherals to run the application as well as the console peripherals that interact with the user
+- **Main Application Module** - The `main.c` file that marks the application entry point and acts as the system coordinator
+- **Game Engine Module** - Provides unified interface for games through function pointers, manages common game state
+- **Display & Menu Management Module** - Handles display updates, menu navigation, and user interface
+- **Input System Module** - Manages joystick, D-pad, and button inputs with debouncing
+- **Audio System Module** - Handles sound effects and audio output
+- **Communication Module** - Manages ESP32 WiFi communication and networking
+
+### Module Interaction Architecture
+
+```mermaid
+graph TD
+    subgraph "System Coordinator"
+        Main[main.c]
+    end
+
+    subgraph "Core Modules"
+        GE[Game Engine]
+        DM[Display/Menu System]
+        IM[Input System]
+        AM[Audio System]
+        CM[Communication Module]
+    end
+
+    subgraph "Hardware Abstraction"
+        HAL[STM32 HAL]
+        Drivers[Device Drivers]
+    end
+
+    Main <--> GE
+    Main <--> DM
+    GE <--> DM
+    GE <--> IM
+    GE <--> AM
+    DM <--> CM
+
+    GE --> HAL
+    DM --> HAL
+    IM --> HAL
+    AM --> HAL
+    CM --> HAL
+```
+
+### Full System Flow
 
 ```mermaid
 flowchart TD
@@ -218,47 +113,9 @@ flowchart TD
     end
 ```
 
-## Game State Machine
+### Communication Architecture
 
-```mermaid
-stateDiagram-v2
-    [*] --> Menu
-    Menu --> GameInit: Game Selected
-    GameInit --> GameRunning: Initialization Complete
-    GameRunning --> GamePaused: Button1 Press
-    GamePaused --> GameRunning: Button1 Press
-    GameRunning --> GameOver: Lives = 0
-    GameOver --> Menu: Countdown Complete
-    GameRunning --> GameReset: Button2 Short Press
-    GameReset --> GameInit
-    GameRunning --> Menu: Button2 Long Press
-    GamePaused --> Menu: Button2 Long Press
-```
-
-## Display Update Process
-
-```mermaid
-flowchart LR
-    subgraph "Standard Rendering"
-        A[Clear Screen] --> B[Draw All Elements]
-        B --> C[Update Display]
-    end
-
-    subgraph "Dirty Rectangle Optimization"
-        D[Identify Changed Areas] --> E[Clear Only Changed Regions]
-        E --> F[Redraw Only Changed Elements]
-        F --> G[Update Display]
-    end
-
-    subgraph "Conditions for Full Refresh"
-        H[State Changes] --> I[Pause/Unpause]
-        H --> J[Game Over]
-        H --> K[Reset Game]
-        H --> L[Menu Transition]
-    end
-```
-
-## Communication Architecture
+As shown below, the main system (STM32) checks for a wifi connection after initialization via the ESP32 module. It is responsible to connect to a WiFi access point and a web-socket server, and notify the connection status to STM32.
 
 ```mermaid
 flowchart TD
@@ -283,22 +140,82 @@ flowchart TD
     A <-.-> I[Game State Manager]
 ```
 
-## Function Call Hierarchy
+### Power Management Architecture
 
-```mermaid
-flowchart TD
-    Main[main.c] --> OLED[oled_run_game]
-    OLED --> Engine[game_engine_update/render]
-    Engine --> EngineFunc[game-specific function pointers]
+To be added later
 
-    subgraph "Input Path"
-        JS[joystick_get_status] --> GameInput[game_engine_update]
-        DP[d_pad_get_status] --> GameInput
-        PB[push_button_get_state] --> ButtonHandling[game_engine_handle_buttons]
-    end
+### Memory Management Architecture
 
-    subgraph "Render Path"
-        GameRender[game_engine_render] --> GameSpecificRender[game-specific render function]
-        GameRender --> DisplayAPI[display_update]
-    end
+The system uses a **static allocation strategy** for predictable memory usage:
+
+- **No Dynamic Allocation**: No malloc/free usage prevents fragmentation
+- **Static State Variables**: Module state stored in static variables
+- **Stack-Based Operations**: Temporary data uses stack allocation
+- **Fixed-Size Buffers**: Menu arrays, status variables use compile-time sizing
+
+Example from the codebase:
+
+```c
+static MenuItem current_menu[MAX_MENU_ITEMS] = { 0 };
+static bool require_full_refresh = true;
+```
+
+This approach ensures:
+
+- Predictable memory usage
+- No memory leaks or fragmentation
+- Deterministic performance
+- Suitable for real-time embedded operation
+
+### Key Architectural Features
+
+**1. Modular Design with Function Pointers**
+
+- Games implement a standard interface through function pointers in the game engine
+- Enables easy addition of new games without modifying core engine code
+- Clean separation between game-specific logic and common functionality
+
+**2. Central Coordination**
+
+- `main.c` acts as the system coordinator
+- Manages transitions between menu and game modes
+- Handles overall application flow and state management
+
+**3. Hardware Abstraction**
+
+- Driver abstraction layer ensures testability
+- Core game logic interacts with hardware through abstraction layer
+- Supports different display types (OLED/LCD) through unified interface
+
+**4. Input System Integration**
+
+- Unified input handling for joystick, D-pad, and buttons
+- Debouncing implemented at driver level
+- Input routing to appropriate modules based on system state
+
+**5. Communication Module**
+
+- Independent ESP32 handling for WiFi operations
+- UART-based communication with main controller
+- Periodic network status monitoring and reporting
+
+### Performance Optimizations
+
+- **Frame Rate Throttling**: Consistent game timing through controlled update frequency
+- **Menu Refresh Throttling**: Prevents excessive UI updates for better responsiveness
+- **Dirty Rectangle Rendering**: Display driver implements optimization internally
+- **Selective Screen Updates**: Full refresh only when necessary (state changes, transitions)
+
+<!-- ### Future Extensibility
+
+The modular architecture supports:
+
+- Easy addition of new games through the game engine interface
+- New input devices through the input abstraction layer
+- Different display technologies through the display abstraction
+- Enhanced networking features through the communication module
+- Independent testing of individual modules -->
+
+```
+
 ```
