@@ -9,9 +9,12 @@
 
 ### [Developers](Developers)
 
-- [Hardware](Hardware)
-- [Software](Software)
-  - [Architecture](Sotware-Architecture)
+- [Hardware Components](Hardware-Components)
+- [Hardware Prototype](Hardware-Prototype)
+- [PCB Design](Hardware-PCB-Design)
+- [Software Architecture](./Software/Software-Architecture)
+- [Software Design](Software-Design)
+- [Implementation / Code](Software-Implementation)
 
 ### [Recruiters](Recruiters)
 
