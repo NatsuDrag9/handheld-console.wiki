@@ -156,7 +156,9 @@ Processes responses asynchronously -->
 
  -->
 
-## Handheld Console Architecture
+## Handheld Console Software Architecture
+
+This page describe the software architecture with flow diagrams wherever applicable.
 
 ```mermaid
 flowchart TD
