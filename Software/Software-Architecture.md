@@ -215,7 +215,3 @@ The modular architecture supports:
 - Different display technologies through the display abstraction
 - Enhanced networking features through the communication module
 - Independent testing of individual modules -->
-
-```
-
-```
