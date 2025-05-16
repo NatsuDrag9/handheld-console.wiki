@@ -17,6 +17,7 @@ The system comprises of the following modules:
 - **Input System Module** - Manages joystick, D-pad, and button inputs with debouncing
 - **Audio System Module** - Handles sound effects and audio output
 - **Communication Module** - Manages ESP32 WiFi communication and networking
+- **Driver Abstraction Layer** - An abstraction layer over HAL and 3rd party firmware to ensure testability. The game engine core logic uses this layer to interact with the hardware
 
 ### Module Interaction Architecture
 
@@ -34,9 +35,13 @@ graph TD
         CM[Communication Module]
     end
 
-    subgraph "Hardware Abstraction"
+    subgraph "Abstraction Layer"
+        DAL[Driver Abstraction Layer]
+    end
+
+    subgraph "Hardware Layer"
         HAL[STM32 HAL]
-        Drivers[Device Drivers]
+        ThirdParty[3rd Party Firmware]
     end
 
     Main <--> GE
@@ -46,11 +51,14 @@ graph TD
     GE <--> AM
     DM <--> CM
 
-    GE --> HAL
-    DM --> HAL
-    IM --> HAL
-    AM --> HAL
-    CM --> HAL
+    GE --> DAL
+    DM --> DAL
+    IM --> DAL
+    AM --> DAL
+    CM --> DAL
+
+    DAL --> HAL
+    DAL --> ThirdParty
 ```
 
 ### Full System Flow
