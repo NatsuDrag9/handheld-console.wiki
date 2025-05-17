@@ -19,3 +19,7 @@
 ### [Recruiters](Recruiters)
 
 ### [Challenges Faced](Challenges-Faced)
+
+- [Software Challenges](Software-Challenges)
+- [Hardware Challenges](Hardware-Challenges)
+- [3D Printing Challenges](3D-Printing-Challenges)
