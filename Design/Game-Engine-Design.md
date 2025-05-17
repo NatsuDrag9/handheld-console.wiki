@@ -148,6 +148,8 @@ sequenceDiagram
 - Forces full refresh only on significant state changes
 - Improves performance and reduces flicker
 
+The reason for this is due to the [refresh rate issue](Driver-Abstraction-Layer-Challenges#refresh-rate-issue) faced when rendering data in ILI9341 TFT LCD.
+
 **3. Timing-Based Button Actions**
 
 - Short press vs long press differentiation mimicing standard retro-consoles
@@ -161,6 +163,7 @@ sequenceDiagram
 
 **5. Comprehensive Lifecycle Control**
 
+- Conditional display clearing to address the [refresh rate issue](Driver-Abstraction-Layer-Challenges#refresh-rate-issue) faced when rendering data in ILI9341 TFT LCD.
 - Automatic cleanup and reset handling
 - Graceful transitions between states
 - Memory leak prevention through proper cleanup

@@ -89,10 +89,12 @@ flowchart LR
 
 **LCD Performance Improvements**:
 
-- Dirty Rectangle Tracking for LCD display to minimize refresh operations
+- Dirty Rectangle Tracking for LCD display to minimize refresh operations.
 - Modified ILI9341 driver to use DMA instead of polling for better performance
 - Created simple UI helpers to center text and border drawing for basic UI elements
 - Replace original pixel-by-pixel approach with a buffer-based approach for efficient area filling
+
+The reason for the first two points is due to the challenges mentioned in [display driver challenges](Driver-Abstraction-Layer-Challenges#display-driver).
 
 #### Joystick Driver
 
