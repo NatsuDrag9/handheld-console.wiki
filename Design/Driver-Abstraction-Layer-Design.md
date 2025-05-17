@@ -1,6 +1,6 @@
 ### Driver Abstraction Layer Design
 
-The application layer communicates with the HAL and the 3rd party display firmware through this abstraction layer. The key feature of this layer is testability. It contains drivers for:
+The application layer communicates with the HAL and the 3rd party display firmware through this abstraction layer. The key feature of this layer is its easy testability. It contains drivers for:
 
 - [Display Module](#display-driver)
 - [Joystick Module](#joystick-driver)
@@ -10,7 +10,89 @@ The application layer communicates with the HAL and the 3rd party display firmwa
 
 #### Display Driver
 
-Display Driver description
+This module provides a hardware-independent interface for rendering graphics and text. It abstracts away the specific implementation details of two display technologies ([SSD1306 OLED](https://www.amazon.in/Robodo-D1286466-Display-Module-Arduino/dp/B073Q33R81?th=1) / [ILI9341 TFT LCD](https://robu.in/product/2-8-inch-spi-screen-module-tft-interface-240-x-320-without-touch/)) and presents a unified API for higher modules.
+
+**Key Features:**
+
+- **Optimization**: Modify [Afiskon's ILI9341](https://github.com/afiskon/stm32-ili9341) firmware to improve LCD's performance
+- **Simplicity**: Provide a clean, easy-to-use interface for game development
+- **Configurability**: Allow compile-time selection of display module via preprocessor definitions
+
+**Display Driver Architecture:**
+
+```mermaid
+flowchart TD
+    subgraph "Application Layer"
+        Menu[Menu System]
+        Game[Game Engine]
+    end
+
+    subgraph "Driver Abstraction Layer"
+        DisplayAbs[Display Driver Interface]
+    end
+
+    subgraph "3rd Party Drivers"
+        OLED[SSD1306 Driver]
+        LCD[ILI9341 Driver]
+    end
+
+    subgraph "Hardware Layer"
+        SPI[SPI/HAL]
+        GPIO[GPIO/HAL]
+    end
+
+    Menu --> DisplayAbs
+    Game --> DisplayAbs
+    DisplayAbs -->|#ifdef DISPLAY_MODULE_OLED| OLED
+    DisplayAbs -->|#ifdef DISPLAY_MODULE_LCD| LCD
+    OLED --> SPI
+    OLED --> GPIO
+    LCD --> SPI
+    LCD --> GPIO
+```
+
+**Display Update Strategy:**
+
+```mermaid
+flowchart LR
+    subgraph "Standard Rendering"
+        A[Clear Screen] --> B[Draw All Elements]
+        B --> C[Update Display]
+    end
+
+    subgraph "Dirty Rectangle Optimization"
+        D[Identify Changed Areas] --> E[Clear Only Changed Regions]
+        E --> F[Redraw Only Changed Elements]
+        F --> G[Update Display]
+    end
+
+    subgraph "Conditions for Full Refresh"
+        H[State Changes] --> I[Pause/Unpause]
+        H --> J[Game Over]
+        H --> K[Reset Game]
+        H --> L[Menu Transition]
+    end
+```
+
+**Core Interface Functions**:
+
+- Basic drawing operations (pixels, lines, rectangles)
+- Text display with support for different fonts
+- Screen clearing and update functions
+- Bitmap display for simple sprites
+
+**Display Selection Strategy**:
+
+- Compile-time configuration with preprocessor definitions
+- Different coordinate data types based on display resolution
+- Simple color mapping between logical and hardware-specific formats
+
+**LCD Performance Improvements**:
+
+- Dirty Rectangle Tracking for LCD display to minimize refresh operations
+- Modified ILI9341 driver to use DMA instead of polling for better performance
+- Created simple UI helpers to center text and border drawing for basic UI elements
+- Replace original pixel-by-pixel approach with a buffer-based approach for efficient area filling
 
 #### Joystick Driver
 

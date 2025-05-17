@@ -69,7 +69,7 @@ Wiki pages and sections
                 - Maintains base game state (score, lives, paused, etc.)
                 - Handles countdown and game exit signals
                 - Games chosen
-            - Display & Menu System (oled_show_screen(), oled_menu_handle_input()):
+            - Display & Menu System (oled_show_screen(), oled_menu_handle_input()): TO DO
                 - Manages transitions between welcome, menu, and game screens
                 - Provides visual feedback and selection logic
             - Input System
@@ -84,9 +84,9 @@ Wiki pages and sections
                 - Periodically scans for networks and processes responses
             - Sprite layer -- Why was it required and how did it help me?
             - Driver Abstraction Layer -- An abstraction layer over HAL and 3rd party firmware to ensure testability. The game engine core logic uses this layer to interact with the hardware
-            - Bootloader/Updater (write after implementing) - Allows firmware or game updates via USB/WiFi
+            - Bootloader/Updater (write after implementing) TO DO - Allows firmware or game updates via USB/WiFi
             - Utilities - Logs, helpers, etc.
-            - Debugging (for PCB) -- To Do
+            - Debugging (for PCB) -- TO DO
         - Implementation:
             - Game Engine
             - Menu System
@@ -128,7 +128,7 @@ Wiki pages and sections
         - Design chnages (especially the phase during LCD, audio and WiFi (from AT commands to ))
         - Testing challenges
         -
-    - PCB design and hardware (To Do)
+    - PCB design and hardware (TO DO)
 
 
 -->
