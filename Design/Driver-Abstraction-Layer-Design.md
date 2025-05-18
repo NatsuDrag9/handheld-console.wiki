@@ -100,7 +100,7 @@ The reason for the first two points is due to the challenges mentioned in [displ
 
 The Joystick Driver module provides hardware abstraction for the [analog joystick](https://www.amazon.in/Dual-Axis-Joystick-Module-Arduino-Devices/dp/B00WFDJS26), converting raw ADC readings into directional information that games can easily be consumed.
 
-**Key Design Goals:**
+**Key Features:**
 
 - Provide a clean interface for detecting joystick movement direction
 - Abstract the hardware-specific ADC and GPIO operations
@@ -115,11 +115,11 @@ flowchart TD
         Game[Game Engine]
     end
 
-    subgraph "Driver Abstraction Layer"
+    subgraph "Interface Layer"
         Joystick[Joystick Interface]
     end
 
-    subgraph "Hardware Interface"
+    subgraph "Driver Abstraction Layer"
         JSDriver[Joystick Driver]
     end
 
@@ -183,9 +183,73 @@ sequenceDiagram
    - Conditional compilation for test mocks
    - Interface designed for independent unit testing
 
-#### Push Button Driver with D-Pad
+#### Push Button and D-Pad Driver Design
 
-PB and D-pad description
+The Push Button and D-Pad Driver module provides hardware abstraction for physical input devices, detecting button game management button (pause / resume, restart) presses and D-Pad input. The design employs different approaches for push buttons and D-pad based on their usage patterns.
+
+**Key Features:**
+
+- Provide a clean hardware abstraction layer for physical inputs
+- Separate hardware-specific code from input processing logic
+- Enable straightforward unit testing through mockable interfaces different input types
+
+**Driver Architecture:**
+
+```mermaid
+flowchart TD
+    subgraph "Interface Layer"
+        PB[Push Button Module]
+        DP[D-Pad Module]
+    end
+
+    subgraph "Driver Layer"
+        PBD[Push Button Driver]
+        DPC[D-Pad Callbacks]
+    end
+
+    subgraph "Hardware Layer"
+        GPIO[GPIO HAL]
+        EXTI[External Interrupts]
+    end
+
+    PB --> PBD
+    DP --> PBD
+    DP --> DPC
+
+    PBD --> GPIO
+    DPC --> EXTI
+    EXTI --> GPIO
+```
+
+**Hardware Access Strategies:**
+
+```mermaid
+flowchart LR
+    subgraph "Push Button Driver"
+        A1[GPIO Read Functions] --> A2[Time Access Function]
+    end
+
+    subgraph "D-Pad Driver"
+        B1[GPIO Read Functions] --> B2[Interrupt Callback]
+    end
+```
+
+**Design Considerations:**
+
+1. **Thin Wrapper Approach**:
+
+   - Minimal code between application and HAL functions
+   - Direct one-to-one mapping of driver functions to hardware operations
+   - No logic processing or state management at the driver level
+
+2. **Interrupt Handling**:
+
+   - External interrupt callback for D-pad input detection
+   - Input interpretation and processing happens in higher layers, not in the drive
+
+3. **Testability Focus**:
+   - Easy replacement with test doubles
+   - Conditional compilation for test implementations
 
 #### UART Driver
 

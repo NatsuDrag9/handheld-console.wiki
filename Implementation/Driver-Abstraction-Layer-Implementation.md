@@ -3,7 +3,7 @@
 This page describes the implementation for each of the modules mentioned in [Driver Abstraction Layer](Driver-Abstraction-Layer.md):
 
 - [Display Module](#display-driver-implementation)
-- [Joystick Module](#joystick-driver)
+- [Joystick Module](#joystick-driver-implementation)
 - [Push Button Module](#push-button-driver-with-d-pad-implementation)
 - [UART Module](#uart-driver-implementation)
 - [Audio Module](#audio-driver-implementation)
@@ -360,7 +360,129 @@ This implementation provides an efficient, non-blocking method to sample joystic
 
 ### Push Button Driver with D-Pad Implementation
 
-Push button driver implementation
+The [Push Button Driver](Driver-Abstraction-Layer-Design#push-button-driver-with-d-pad) module implements two different input handling approaches: polling with debouncing for push buttons, and interrupt-driven for D-pad directional input.
+
+#### Driver Interface
+
+The driver layer provides simple hardware access functions:
+
+```c
+// Push button and D-pad hardware interface
+uint8_t PB_Driver_ReadPin1(void);
+uint8_t PB_Driver_ReadPin2(void);
+uint8_t read_dpad_pin_left(void);
+uint8_t read_dpad_pin_right(void);
+uint8_t read_dpad_pin_up(void);
+uint8_t read_dpad_pin_down(void);
+uint32_t PB_Driver_GetTick(void);
+```
+
+#### Push Button Implementation
+
+The driver provides a thin wrapper around the HAL GPIO functions:
+
+```c
+uint8_t PB_Driver_ReadPin1(void) {
+    return (HAL_GPIO_ReadPin(PB_GPIO_Port, PB_1_Pin) == GPIO_PIN_SET) ? 1 : 0;
+}
+
+uint8_t PB_Driver_ReadPin2(void) {
+    return (HAL_GPIO_ReadPin(PB_GPIO_Port, PB_2_Pin) == GPIO_PIN_SET) ? 1 : 0;
+}
+
+uint32_t PB_Driver_GetTick(void) {
+    return HAL_GetTick();
+}
+```
+
+These functions are then used by the button interface layer to implement debouncing and state tracking.
+
+#### D-Pad Interrupt-Driven Implementation
+
+The D-pad uses external GPIO interrupt for efficient detection:
+
+```c
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
+    // Check if this is a D-pad button
+    if(GPIO_Pin == D_PAD_Pin_Up ||
+       GPIO_Pin == D_PAD_Pin_Down ||
+       GPIO_Pin == D_PAD_Pin_Left ||
+       GPIO_Pin == D_PAD_Pin_Right) {
+
+        // Update D-pad status only when a button is pressed
+        update_d_pad_status();
+    }
+}
+```
+
+The driver provides raw pin reading for each D-pad direction:
+
+```c
+uint8_t read_dpad_pin_left(void) {
+    return (HAL_GPIO_ReadPin(D_PAD_GPIO_Port_2, D_PAD_Pin_Left) == GPIO_PIN_SET) ? 1 : 0;
+}
+
+uint8_t read_dpad_pin_right(void) {
+    return (HAL_GPIO_ReadPin(D_PAD_GPIO_Port_1, D_PAD_Pin_Right) == GPIO_PIN_SET) ? 1 : 0;
+}
+
+uint8_t read_dpad_pin_up(void) {
+    return (HAL_GPIO_ReadPin(D_PAD_GPIO_Port_1, D_PAD_Pin_Up) == GPIO_PIN_SET) ? 1 : 0;
+}
+
+uint8_t read_dpad_pin_down(void) {
+    return (HAL_GPIO_ReadPin(D_PAD_GPIO_Port_1, D_PAD_Pin_Down) == GPIO_PIN_SET) ? 1 : 0;
+}
+```
+
+D-pad state is updated by the interrupt callback and accessed through getter functions.
+
+#### Test Support Implementation
+
+The driver is designed for testability through conditional compilation:
+
+```c
+#ifndef UNITY_TEST
+// Standard hardware implementations
+#else
+// Test implementations that can be mocked
+static uint8_t mock_pin1_state = 0;
+static uint8_t mock_pin2_state = 0;
+static uint32_t mock_system_time = 0;
+
+uint8_t PB_Driver_ReadPin1(void) {
+    return mock_pin1_state;
+}
+
+uint8_t PB_Driver_ReadPin2(void) {
+    return mock_pin2_state;
+}
+
+uint32_t PB_Driver_GetTick(void) {
+    return mock_system_time;
+}
+
+// Test control functions
+void test_set_pin1(uint8_t state) {
+    mock_pin1_state = state;
+}
+
+void test_set_pin2(uint8_t state) {
+    mock_pin2_state = state;
+}
+
+void test_set_time(uint32_t time) {
+    mock_system_time = time;
+}
+#endif
+```
+
+This implementation provides:
+
+1. **Hardware Abstraction**: Clean separation between hardware-specific code and application logic
+2. **Different Input Strategies**: Polling for push buttons and interrupts for D-pad
+3. **Efficient Processing**: Minimal CPU usage for D-pad through interrupt-driven approach
+4. **Testability**: Mockable interfaces for unit testing
 
 ### UART Driver Implementation
 
