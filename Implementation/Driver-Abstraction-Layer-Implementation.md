@@ -360,7 +360,7 @@ This implementation provides an efficient, non-blocking method to sample joystic
 
 ### Push Button Driver with D-Pad Implementation
 
-The [Push Button Driver](Driver-Abstraction-Layer-Design#push-button-driver-with-d-pad) module implements two different input handling approaches: polling with debouncing for push buttons, and interrupt-driven for D-pad directional input.
+The [Push Button Driver](Driver-Abstraction-Layer-Design#push-button-and-d-pad-driver-design) module implements two different input handling approaches: polling with debouncing for push buttons, and interrupt-driven for D-pad directional input.
 
 #### Driver Interface
 

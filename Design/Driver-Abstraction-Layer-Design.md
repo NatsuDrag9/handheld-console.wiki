@@ -4,7 +4,7 @@ The application layer communicates with the HAL and the 3rd party display firmwa
 
 - [Display Module](#display-driver)
 - [Joystick Module](#joystick-driver)
-- [Push Button Module](#push-button-driver-with-d-pad) - includes D-Pad
+- [Push Button Module](#push-button-and-d-pad-driver-design) - includes D-Pad
 - [UART Module](#uart-driver) - used in serial communication
 - [Audio Module](#audio-driver)
 
