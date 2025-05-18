@@ -5,7 +5,7 @@ The application layer communicates with the HAL and the 3rd party display firmwa
 - [Display Module](#display-driver)
 - [Joystick Module](#joystick-driver)
 - [Push Button Module](#push-button-and-d-pad-driver-design) - includes D-Pad
-- [UART Module](#uart-driver) - used in serial communication
+- [UART Module](#uart-driver-design) - used in serial communication
 - [Audio Module](#audio-driver)
 
 #### Display Driver
@@ -251,9 +251,103 @@ flowchart LR
    - Easy replacement with test doubles
    - Conditional compilation for test implementations
 
-#### UART Driver
+#### UART Driver Design
 
-UART Driver description
+The UART Driver module provides a hardware abstraction layer for asynchronous serial communication with external devices like the ESP32 WiFi module. This driver is designed to abstract the STM32 HAL UART functions while providing enhanced functionality and error handling.
+
+**Key Features:**
+
+- A consistent interface for different UART peripherals / ports
+- Support both blocking and interrupt-driven operation
+- Enable flexible callback registration for received data
+- Provide robust error handling and status reporting
+
+**UART Driver Architecture:**
+
+```mermaid
+flowchart TD
+    subgraph "Communication Layer"
+        Serial[Serial Comm Module]
+    end
+
+    subgraph "Driver Layer"
+        UARTD[UART Driver]
+    end
+
+    subgraph "Hardware Layer"
+        HALC[HAL UART]
+        INTF[Interrupts]
+    end
+
+    Serial --> UARTD
+    UARTD --> HALC
+    UARTD --> INTF
+```
+
+**Communication Patterns:**
+
+```mermaid
+flowchart LR
+    subgraph "Blocking Operations"
+        BS[Send Request] --> BW[Wait for Completion]
+        BW --> BC[Check Status]
+    end
+
+    subgraph "Interrupt-Driven Operations"
+        IS[Register Callback] --> IE[Enable Interrupt]
+        IE --> IR[Receive Data]
+        IR --> IC[Callback Invocation]
+        IC --> IR
+    end
+```
+
+**Status Reporting:**
+
+```mermaid
+stateDiagram-v2
+    [*] --> Operation
+
+    Operation --> Success: UART_OK
+    Operation --> Error: UART_ERROR
+    Operation --> Busy: UART_BUSY
+    Operation --> Timeout: UART_TIMEOUT
+
+    Success --> [*]
+    Error --> [*]
+    Busy --> [*]
+    Timeout --> [*]
+```
+
+**Design Considerations:**
+
+1. **Port Abstraction**:
+
+   - Enumerated port selection (UART_PORT_2, UART_PORT_3)
+   - Helper function to map port to HAL handle
+   - Consistent interface across different UART peripherals
+
+2. **Status Reporting**:
+
+   - Custom status enum mapped from HAL status
+   - Consistent error reporting regardless of operation
+   - Clear distinction between error types (error, busy, timeout)
+
+3. **Flexible Communication Modes**:
+
+   - Support for both blocking and interrupt-driven operations
+   - Automatic interrupt mode management
+   - Callback registration for received data handling
+
+4. **Data Transfer Options**:
+
+   - Single byte transfer functions for simple operations
+   - Buffer-based functions for larger data transfers
+   - String-specific function for convenience
+
+5. **Interrupt Management**:
+   - Clean callback registration mechanism
+   - Automatic restart of reception for continuous monitoring
+   - Support for separate callbacks per UART port
 
 #### Audio Driver
 

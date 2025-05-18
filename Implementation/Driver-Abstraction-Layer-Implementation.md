@@ -477,16 +477,300 @@ void test_set_time(uint32_t time) {
 #endif
 ```
 
-This implementation provides:
+<!-- This implementation provides:
 
 1. **Hardware Abstraction**: Clean separation between hardware-specific code and application logic
 2. **Different Input Strategies**: Polling for push buttons and interrupts for D-pad
 3. **Efficient Processing**: Minimal CPU usage for D-pad through interrupt-driven approach
-4. **Testability**: Mockable interfaces for unit testing
+4. **Testability**: Mockable interfaces for unit testing -->
 
 ### UART Driver Implementation
 
-UART driver implementation
+The [UART Driver](Driver-Abstraction-Layer-Design#uart-driver-design) implements a comprehensive abstraction over the STM32 HAL UART functionality, providing clean interfaces for both blocking and interrupt-driven serial communication.
+
+#### Driver Interface
+
+The driver exposes a clear API through its header file:
+
+```c
+/* Function Prototypes */
+UART_Status UART_Init(void);
+UART_Status UART_SendByte(UART_Port port, uint8_t data);
+UART_Status UART_SendBuffer(UART_Port port, uint8_t *pData, uint16_t size, uint32_t timeout);
+UART_Status UART_SendString(UART_Port port, const char *str, uint32_t timeout);
+UART_Status UART_ReceiveByte(UART_Port port, uint8_t *pData, uint32_t timeout);
+UART_Status UART_ReceiveBuffer(UART_Port port, uint8_t *pData, uint16_t size, uint32_t timeout);
+bool UART_IsDataAvailable(UART_Port port);
+UART_Status UART_FlushRxBuffer(UART_Port port);
+UART_Status UART_EnableRxInterrupt(UART_Port port);
+UART_Status UART_DisableRxInterrupt(UART_Port port);
+UART_Status UART_RegisterRxCallback(UART_Port port, void (*callback)(uint8_t));
+```
+
+#### Status and Port Enumerations
+
+```c
+/* UART Status Codes */
+typedef enum {
+    UART_OK = 0,
+    UART_ERROR,
+    UART_BUSY,
+    UART_TIMEOUT
+} UART_Status;
+
+/* UART Port Selection */
+typedef enum {
+    UART_PORT_2 = 2,  // For ESP32 communication
+    UART_PORT_3 = 3   // ST-Link Virtual COM port (reserved)
+} UART_Port;
+```
+
+#### HAL Handle Management
+
+The implementation maps logical port numbers to HAL handles:
+
+```c
+/* Helper function to get HAL UART handle based on port */
+static UART_HandleTypeDef* UART_GetHandle(UART_Port port) {
+    switch (port) {
+        case UART_PORT_2:
+            return &huart2;
+        case UART_PORT_3:
+            return &huart3;
+        default:
+            return NULL;
+    }
+}
+```
+
+#### Data Transmission Functions
+
+The driver provides several options for sending data:
+
+```c
+/* Send a single byte */
+UART_Status UART_SendByte(UART_Port port, uint8_t data) {
+    UART_HandleTypeDef *huart = UART_GetHandle(port);
+
+    if (huart == NULL) {
+        return UART_ERROR;
+    }
+
+    if (HAL_UART_Transmit(huart, &data, 1, 100) != HAL_OK) {
+        return UART_ERROR;
+    }
+
+    return UART_OK;
+}
+
+/* Send a buffer of data */
+UART_Status UART_SendBuffer(UART_Port port, uint8_t *pData, uint16_t size, uint32_t timeout) {
+    UART_HandleTypeDef *huart = UART_GetHandle(port);
+
+    if (huart == NULL || pData == NULL || size == 0) {
+        return UART_ERROR;
+    }
+
+    HAL_StatusTypeDef status = HAL_UART_Transmit(huart, pData, size, timeout);
+
+    switch (status) {
+        case HAL_OK:
+            return UART_OK;
+        case HAL_BUSY:
+            return UART_BUSY;
+        case HAL_TIMEOUT:
+            return UART_TIMEOUT;
+        default:
+            return UART_ERROR;
+    }
+}
+
+/* Send a null-terminated string */
+UART_Status UART_SendString(UART_Port port, const char *str, uint32_t timeout) {
+    if (str == NULL) {
+        return UART_ERROR;
+    }
+
+    uint16_t length = strlen(str);
+    return UART_SendBuffer(port, (uint8_t*)str, length, timeout);
+}
+```
+
+#### Data Reception Functions
+
+Both blocking and non-blocking reception methods are supported:
+
+```c
+/* Receive a single byte (blocking) */
+UART_Status UART_ReceiveByte(UART_Port port, uint8_t *pData, uint32_t timeout) {
+    UART_HandleTypeDef *huart = UART_GetHandle(port);
+
+    if (huart == NULL || pData == NULL) {
+        return UART_ERROR;
+    }
+
+    HAL_StatusTypeDef status = HAL_UART_Receive(huart, pData, 1, timeout);
+
+    switch (status) {
+        case HAL_OK:
+            return UART_OK;
+        case HAL_BUSY:
+            return UART_BUSY;
+        case HAL_TIMEOUT:
+            return UART_TIMEOUT;
+        default:
+            return UART_ERROR;
+    }
+}
+
+/* Check if data is available to read */
+bool UART_IsDataAvailable(UART_Port port) {
+    UART_HandleTypeDef *huart = UART_GetHandle(port);
+
+    if (huart == NULL) {
+        return false;
+    }
+
+    /* Check if RX register has data (RXNE flag is set) */
+    if (port == UART_PORT_2) {
+        return (USART2->SR & USART_SR_RXNE) != 0;
+    } else if (port == UART_PORT_3) {
+        return (USART3->SR & USART_SR_RXNE) != 0;
+    }
+
+    return false;
+}
+```
+
+#### Interrupt-Driven Reception
+
+The implementation includes support for interrupt-driven reception with callbacks:
+
+```c
+/* Private variables */
+static void (*uart2_rx_callback)(uint8_t) = NULL;
+static void (*uart3_rx_callback)(uint8_t) = NULL;
+static uint8_t uart2_rx_buffer[1];
+static uint8_t uart3_rx_buffer[1];
+
+/* Enable UART receive interrupt */
+UART_Status UART_EnableRxInterrupt(UART_Port port) {
+    UART_HandleTypeDef *huart = UART_GetHandle(port);
+
+    if (huart == NULL) {
+        return UART_ERROR;
+    }
+
+    /* Start receiving in interrupt mode (1 byte at a time) */
+    if (port == UART_PORT_2) {
+        if (HAL_UART_Receive_IT(huart, uart2_rx_buffer, 1) != HAL_OK) {
+            return UART_ERROR;
+        }
+    } else if (port == UART_PORT_3) {
+        if (HAL_UART_Receive_IT(huart, uart3_rx_buffer, 1) != HAL_OK) {
+            return UART_ERROR;
+        }
+    }
+
+    return UART_OK;
+}
+
+/* Register callback function for UART receive */
+UART_Status UART_RegisterRxCallback(UART_Port port, void (*callback)(uint8_t)) {
+    if (port == UART_PORT_2) {
+        uart2_rx_callback = callback;
+    } else if (port == UART_PORT_3) {
+        uart3_rx_callback = callback;
+    } else {
+        return UART_ERROR;
+    }
+
+    return UART_OK;
+}
+```
+
+#### Interrupt Callback Implementation
+
+The driver implements HAL callback functions to handle received data:
+
+```c
+/* HAL UART Rx Complete callback - implement in this file to automatically restart reception */
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
+    /* Check which UART triggered the callback */
+    if (huart->Instance == USART2) {
+        /* Call user callback if registered */
+        if (uart2_rx_callback != NULL) {
+            uart2_rx_callback(uart2_rx_buffer[0]);
+        }
+
+        /* Restart reception in IT mode */
+        HAL_UART_Receive_IT(huart, uart2_rx_buffer, 1);
+    }
+    else if (huart->Instance == USART3) {
+        /* Call user callback if registered */
+        if (uart3_rx_callback != NULL) {
+            uart3_rx_callback(uart3_rx_buffer[0]);
+        }
+
+        /* Restart reception in IT mode */
+        HAL_UART_Receive_IT(huart, uart3_rx_buffer, 1);
+    }
+}
+```
+
+#### Buffer Management Functions
+
+Additional utility functions for buffer management:
+
+```c
+/* Flush the UART receive buffer */
+UART_Status UART_FlushRxBuffer(UART_Port port) {
+    UART_HandleTypeDef *huart = UART_GetHandle(port);
+
+    if (huart == NULL) {
+        return UART_ERROR;
+    }
+
+    /* Read and discard data until no more is available */
+    uint8_t dummy;
+    while (UART_IsDataAvailable(port)) {
+        if (port == UART_PORT_2) {
+            dummy = (uint8_t)(USART2->DR);
+        } else if (port == UART_PORT_3) {
+            dummy = (uint8_t)(USART3->DR);
+        }
+        /* Small delay to ensure stable reading */
+        for (volatile int i = 0; i < 10; i++);
+    }
+
+    return UART_OK;
+}
+```
+
+<!-- #### Implementation Features
+
+1. **Robust Error Handling**:
+
+   - Input parameter validation before HAL calls
+   - Consistent status reporting across functions
+   - HAL status translation to application-specific status
+
+2. **Interrupt Management**:
+
+   - Separate callback registration per UART port
+   - Automatic reception restart in interrupt mode
+   - Clear callback invocation pattern
+
+3. **Buffer Management**:
+
+   - Support for single-byte, buffer, and string transfers
+   - Receive buffer flushing for synchronization
+   - Single-byte buffers for interrupt-driven reception
+
+4. **Modularity**:
+   - Port abstraction via enumeration
+   - Function pointers for callbacks
+   - Consistent interface across functions -->
 
 ### Audio Driver Implementation
 
