@@ -3,6 +3,7 @@
 This page discusses the challenges faced when designing and implementating various modules in the driver abstraction layer.
 
 - [Display Driver](#display-driver)
+- [Joystick Driver](#joystick-driver)
 
 ### Display Driver
 
@@ -48,3 +49,61 @@ The core problem across the main menu and games involved inefficient refresh han
    - Implemented selective redrawing for menu items rather than full screen refreshes
    - Modified navigation handlers to only trigger full redraws when scrolling
    - Added specific cursor position updates instead of redrawing the entire menu
+
+### Joystick Driver
+
+#### Main Loop Sampling Limitations
+
+**Problem:**
+Initially, I implemented joystick position sampling directly in the main loop through the `joystick_get_direction()` function. This approach created several issues:
+
+1. **Inconsistent sampling rates**: The main loop execution time varied based on game state and other processing, resulting in irregular joystick sampling
+2. **CPU usage inefficiency**: Repeatedly polling the joystick state consumed CPU resources that could be better utilized elsewhere
+
+The main loop implementation looked like this:
+
+```c
+while (1) {
+    // Other processing
+
+    // Poll joystick - problematic approach
+    joystick_get_direction();
+
+    // Display updates and game logic
+
+    // Delay for display refresh
+    add_delay(10);
+}
+```
+
+**Solution:**
+I redesigned the joystick input system to use timer-triggered sampling:
+
+```c
+void joystick_driver_tim_callback(TIM_HandleTypeDef *htim) {
+    if (htim->Instance == TIM6 && conversion_complete) {
+        conversion_complete = 0;
+        joystick_driver_start_conversion();
+    }
+}
+
+void joystick_driver_adc_callback(ADC_HandleTypeDef* hadc) {
+    if(hadc->Instance == ADC1) {
+        conversion_complete = 1;
+        HAL_ADC_Stop_DMA(&hadc1);
+    }
+}
+```
+
+This timer-based implementation:
+
+1. **Decoupled input from main loop**: Used Timer 6 to trigger ADC conversions at a regular rate
+2. **Used DMA for efficiency**: Leveraged DMA to transfer ADC values without CPU intervention
+3. **Implemented callback coordination**: Used the `conversion_complete` flag to coordinate between ADC completion and timer triggering
+
+The benefits of this approach included:
+
+- Consistent sampling rate independent of main loop timing
+- More responsive controls with predictable input latency
+- Reduced CPU overhead by leveraging hardware peripherals
+- Clear separation of input sampling from game processing logic

@@ -156,7 +156,207 @@ uint16_t bg_color = (color == DISPLAY_BLACK) ? ILI9341_WHITE : ILI9341_BLACK;
 
 ### Joystick Driver Implementation
 
-Joystick driver implementation
+The implementation of the [Joystick Driver](Driver-Abstraction-Layer-Design#joystick driver) is discussed here.
+
+#### Driver Interface
+
+```c
+// Joystick driver hardware interface
+void joystick_driver_init(void);
+void joystick_driver_start_conversion(void);
+uint8_t joystick_driver_read_button(void);
+void joystick_driver_get_adc_values(uint16_t* x, uint16_t* y);
+
+// Callback wrappers around HAL timer and ADC callabcks
+void joystick_driver_tim_callback(TIM_HandleTypeDef *htim);
+void joystick_driver_adc_callback(ADC_HandleTypeDef* hadc);
+```
+
+#### Joystick Input Data Structures
+
+The driver defines structured types and constants to standardize input handling:
+
+```c
+/* Joystick status structure */
+typedef struct {
+    uint8_t direction;  // Current joystick direction
+    uint8_t is_new;     // Flag for new input (debounced)
+    uint8_t button;     // Button state
+} JoystickStatus;
+
+// X and Y axis thresholds
+#define X_POS_THRES_LOW  1800  // Threshold for joystick left hold
+#define X_POS_THRES_HIGH 2500  // Threshold for joystick right hold
+#define Y_POS_THRES_LOW  1800  // Threshold for joystick bottom hold
+#define Y_POS_THRES_HIGH 2500  // Threshold for joystick up hold
+
+// X and Y direction indicators
+#define X_DIR_LEFT    -1
+#define X_DIR_RIGHT    1
+#define X_DIR_CENTER   0
+#define Y_DIR_UP       1
+#define Y_DIR_DOWN    -1
+#define Y_DIR_CENTER   0
+
+// Joystick direction mapping
+#define JS_DIR_LEFT_UP     1
+#define JS_DIR_LEFT_DOWN   2
+#define JS_DIR_LEFT        3
+#define JS_DIR_RIGHT_UP    4
+#define JS_DIR_RIGHT_DOWN  5
+#define JS_DIR_RIGHT       6
+#define JS_DIR_UP          7
+#define JS_DIR_DOWN        8
+#define JS_DIR_CENTERED    0
+```
+
+#### DMA-Based ADC Implementation
+
+The driver uses Direct Memory Access (DMA) to efficiently capture analog values:
+
+```c
+// Private variables for hardware interaction
+static volatile uint16_t adc_buf[2];  // Buffer to store X and Y values
+static volatile uint8_t conversion_complete = 0;
+
+void joystick_driver_start_conversion(void) {
+    if(HAL_ADC_Start_DMA(&hadc1, (uint32_t*)adc_buf, 2) != HAL_OK) {
+        Error_Handler();
+    }
+}
+
+void joystick_driver_get_adc_values(uint16_t* x, uint16_t* y) {
+    *x = adc_buf[1];  // X axis reading
+    *y = adc_buf[0];  // Y axis reading
+}
+```
+
+#### Direction Calculation
+
+The raw ADC values are converted to directions using thresholds and mapping:
+
+```c
+// Simplified pseudocode based on implementation
+void joystick_get_direction(void) {
+    uint16_t x_val, y_val;
+    joystick_driver_get_adc_values(&x_val, &y_val);
+
+    // Determine X direction
+    int8_t x_dir;
+    if (x_val < X_POS_THRES_LOW) {
+        x_dir = X_DIR_LEFT;
+    } else if (x_val > X_POS_THRES_HIGH) {
+        x_dir = X_DIR_RIGHT;
+    } else {
+        x_dir = X_DIR_CENTER;
+    }
+
+    // Determine Y direction
+    int8_t y_dir;
+    if (y_val < Y_POS_THRES_LOW) {
+        y_dir = Y_DIR_DOWN;
+    } else if (y_val > Y_POS_THRES_HIGH) {
+        y_dir = Y_DIR_UP;
+    } else {
+        y_dir = Y_DIR_CENTER;
+    }
+
+    // Map to composite direction
+    uint8_t direction = JS_DIR_CENTERED;
+    if (x_dir == X_DIR_LEFT && y_dir == Y_DIR_UP) {
+        direction = JS_DIR_LEFT_UP;
+    } else if (x_dir == X_DIR_LEFT && y_dir == Y_DIR_DOWN) {
+        direction = JS_DIR_LEFT_DOWN;
+    }
+    // Additional direction mappings...
+
+    // Update status structure
+    joystick_status.direction = direction;
+    joystick_status.is_new = 1;
+}
+```
+
+#### Timer-Triggered Sampling
+
+To maintain consistent sampling without [blocking the main loop](Driver-Abstraction-Layer-Challenges#main-loop-sampling-limitations), the implementation uses a timer:
+
+```c
+void joystick_driver_tim_callback(TIM_HandleTypeDef *htim) {
+    if (htim->Instance == TIM6 && conversion_complete) {
+        conversion_complete = 0;
+        joystick_driver_start_conversion();
+    }
+}
+
+void joystick_driver_adc_callback(ADC_HandleTypeDef* hadc) {
+    if(hadc->Instance == ADC1) {
+        conversion_complete = 1;
+        HAL_ADC_Stop_DMA(&hadc1);
+    }
+}
+```
+
+#### Initialization Sequence
+
+The initialization configures both the ADC/DMA system and the timing mechanism:
+
+```c
+void joystick_driver_init(void) {
+    // Start initial ADC conversion
+    joystick_driver_start_conversion();
+
+    // Start timers for sampling and debouncing
+    if(HAL_TIM_Base_Start_IT(&htim6) != HAL_OK) {
+        Error_Handler();
+    }
+
+    if(HAL_TIM_Base_Start_IT(&htim4) != HAL_OK) {
+        Error_Handler();
+    }
+}
+```
+
+#### Button Reading Implementation
+
+The button is read through direct GPIO access:
+
+```c
+uint8_t joystick_driver_read_button(void) {
+    return !HAL_GPIO_ReadPin(JS_Button_GPIO_Port, JS_Button_Pin);
+}
+```
+
+#### Testing Support
+
+The implementation includes conditional compilation for testing:
+
+```c
+#ifndef UNITY_TEST
+// Hardware-specific implementation
+#else
+// Test mock implementation
+#endif
+```
+
+#### ADC Configuration
+
+The ADC is configured with these key settings:
+
+- **Dual Channel**: Captures both X and Y axes
+- **Scan Conversion Mode**: Automatically scans both channels in sequence
+- **DMA Continuous Requests**: Transfers data without CPU intervention
+- **12-bit Resolution**: Provides precision for accurate direction detection
+
+#### Timer Configuration
+
+The sampling timer is configured to trigger at optimal intervals:
+
+- **Frequency**: 100 Hz (10 ms period)
+- **Clock Source**: APB1 (96 MHz)
+- **Prescaler**: 96 (reduces clock to 1 MHz)
+- **Counter Period**: 10,000 (creates 10 ms timing)
+
+This implementation provides an efficient, non-blocking method to sample joystick input at a rate that balances responsiveness with system performance.
 
 ### Push Button Driver with D-Pad Implementation
 

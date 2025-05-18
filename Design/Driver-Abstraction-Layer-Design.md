@@ -98,7 +98,90 @@ The reason for the first two points is due to the challenges mentioned in [displ
 
 #### Joystick Driver
 
-Joystick Driver description
+The Joystick Driver module provides hardware abstraction for the [analog joystick](https://www.amazon.in/Dual-Axis-Joystick-Module-Arduino-Devices/dp/B00WFDJS26), converting raw ADC readings into directional information that games can easily be consumed.
+
+**Key Design Goals:**
+
+- Provide a clean interface for detecting joystick movement direction
+- Abstract the hardware-specific ADC and GPIO operations
+- Support testing through a hardware-independent architecture
+- Optimize sampling to ensure responsive controls
+
+**Joystick Driver Architecture:**
+
+```mermaid
+flowchart TD
+    subgraph "Application Layer"
+        Game[Game Engine]
+    end
+
+    subgraph "Driver Abstraction Layer"
+        Joystick[Joystick Interface]
+    end
+
+    subgraph "Hardware Interface"
+        JSDriver[Joystick Driver]
+    end
+
+    subgraph "Hardware Layer"
+        ADC[ADC/DMA]
+        GPIO[GPIO]
+        TIM[Timer]
+    end
+
+    Game --> Joystick
+    Joystick --> JSDriver
+    JSDriver --> ADC
+    JSDriver --> GPIO
+    JSDriver --> TIM
+```
+
+**ADC Sampling Strategy:**
+
+The joystick driver uses a timer-triggered sampling approach to efficiently read analog values:
+
+```mermaid
+sequenceDiagram
+    participant TIM as Timer (100 Hz)
+    participant ADC as ADC Controller
+    participant DMA as DMA Controller
+    participant MEM as Memory Buffer
+    participant APP as Application
+
+    Note over TIM,ADC: Sampling Loop
+    TIM->>ADC: Trigger Conversion
+    ADC->>DMA: Start Transfer
+    DMA->>MEM: Store X/Y Values
+    ADC->>ADC: Conversion Complete
+    ADC->>DMA: Stop Transfer
+    Note over APP: Independent access
+    APP->>MEM: Read latest values
+```
+
+**Design Considerations:**
+
+1. **Hardware Efficiency:**
+
+   - DMA-based ADC conversion minimizes CPU overhead
+   - Timer-triggered sampling ensures consistent reading frequency
+   - Dual-channel configuration captures X and Y axes simultaneously
+
+2. **Timing Optimization:**
+
+   - 100 Hz sampling rate (10 ms period) chosen as optimal balance
+   - Fast enough for responsive controls
+   - Slow enough to prevent excessive processing
+
+**Note** - The reason for this optimization technique was to address the [slow sampling](Driver-Abstraction-Layer-Challenges#main-loop-sampling-limitations) rate issue.
+
+3. **Button Handling:**
+
+   - Digital input processed separately from analog values
+   - Debouncing handled at hardware level for reliability
+
+4. **Testing Support:**
+   - Conditional compilation for test mocks
+   - Interface designed for independent unit testing
 
 #### Push Button Driver with D-Pad
 
