@@ -16,9 +16,9 @@ Here, you'll find detailed documentation on the software architecture, design, a
 
 ## Getting Started
 
-- **Players**: Check out the [Player Guide](Players.md) for setup instructions
-- **Developers**: View the [Developer Documentation](Developers.md) for technical details
-- **Recruiters**: See the [Project Overview](Recruiters.md) for a high-level summary
+- **Players**: Check out the [Player Guide](https://github.com/NatsuDrag9/handheld-console/wiki/Player-Guide) for setup instructions
+- **Developers**: View the [Developer Documentation](https://github.com/NatsuDrag9/handheld-console/wiki/Developers) for technical details
+- **Recruiters**: See the [Project Overview](https://github.com/NatsuDrag9/handheld-console/wiki/Recruiters) for a high-level summary
 
 ## Credits And References
 
