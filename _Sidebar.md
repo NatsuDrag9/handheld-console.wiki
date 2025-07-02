@@ -2,7 +2,7 @@
 
 ### [Home](Home)
 
-### [Players](Players)
+### [Player Guide](Player-Guide)
 
 - [Getting Started](Player-Getting-Started)
 - [Communication](Player-Communication)
