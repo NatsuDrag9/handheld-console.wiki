@@ -1,6 +1,6 @@
 ## Handheld Console Software Architecture
 
-This page describe the software architecture with flow diagrams wherever applicable.
+This page describes the software architecture with flow diagrams wherever applicable.
 
 ### System Overview
 
@@ -11,9 +11,9 @@ The handheld console software follows a **modular architecture** with clear sepa
 The system comprises of the following modules:
 
 - **System Initialization Module** - Initializes the core system peripherals to run the application as well as the console peripherals that interact with the user
-- **Main Application Module** - The `main.c` file that marks the application entry point and acts as the system coordinator
-- **Game Engine Module** - Provides unified interface for games through function pointers, manages common game state
-- **Display & Menu Management Module** - Handles display updates, menu navigation, and user interface
+- **System Coordinator and Application Entry Point** - The high-level application modules (`console_ui`, `game_controller`, `menu_system`) that coordinate system behavior and manage application state
+- **Game Engine Module** - Provides unified interface for games through function pointers, manages common game state, and handles network error recovery
+- **Display Management Module** - Handles display updates to the screen
 - **Input System Module** - Manages joystick, D-pad, and button inputs with debouncing
 - **Audio System Module** - Handles sound effects and audio output
 - **Communication Module** - Manages ESP32 WiFi communication and networking
@@ -23,13 +23,17 @@ The system comprises of the following modules:
 
 ```mermaid
 graph TD
-    subgraph "System Coordinator"
+    subgraph "Application Entry Point"
         Main[main.c]
+        ConsoleUI[console_ui]
+        GameController[game_controller]
+        MenuSystem[menu_system]
     end
 
     subgraph "Core Modules"
         GE[Game Engine]
-        DM[Display/Menu System]
+        GEN[Game Engine Network]
+        DM[Display Manager]
         IM[Input System]
         AM[Audio System]
         CM[Communication Module]
@@ -44,12 +48,18 @@ graph TD
         ThirdParty[3rd Party Firmware]
     end
 
-    Main <--> GE
-    Main <--> DM
+    Main <--> ConsoleUI
+    ConsoleUI <--> GameController
+    GameController <--> MenuSystem
+    GameController <--> GE
+    MenuSystem <--> DM
+    MenuSystem <--> CM
+
+    GE <--> GEN
     GE <--> DM
     GE <--> IM
     GE <--> AM
-    DM <--> CM
+    GEN <--> CM
 
     GE --> DAL
     DM --> DAL
@@ -61,6 +71,44 @@ graph TD
     DAL --> ThirdParty
 ```
 
+### System Coordinator Architecture
+
+The application entry point follows a layered coordination pattern:
+
+```mermaid
+flowchart TD
+    A[console_ui] --> B[game_controller]
+    B --> C[menu_system]
+    B --> D[game_engine]
+    D --> E[game_engine_network]
+    C --> F[display_manager]
+    D --> F
+    E --> F
+    B --> G[Hardware Peripherals]
+    C --> H[serial_comm]
+    E --> H
+
+    subgraph "Application Layer"
+        A
+        B
+    end
+
+    subgraph "UI Abstraction Layer"
+        C
+    end
+
+    subgraph "Game Logic Layer"
+        D
+        E
+    end
+
+    subgraph "Peripherals Layer"
+        F
+        G
+        H
+    end
+```
+
 ### Full System Flow
 
 ```mermaid
@@ -68,7 +116,7 @@ flowchart TD
     subgraph "System Initialization"
         A[System_Init] --> B[HAL_Init]
         B --> C[console_peripherals_init]
-        C --> D[display_init]
+        C --> D[display_manager_init]
         C --> E[joystick_init]
         C --> F[d_pad_init]
         C --> G[push_button_init]
@@ -76,62 +124,127 @@ flowchart TD
         C --> I[serial_comm_init]
     end
 
-    subgraph "Main Application Flow"
-        M[main.c] --> N[Welcome Screen]
-        N --> O[Main Menu]
-        O --> |"Select Game"| P[Game Loop]
-        P --> |"Exit or Reset"| O
+    subgraph "Application Entry Point"
+        M[main.c] --> CUI[console_ui_init_with_default_menu]
+        CUI --> GC[game_controller_init]
+        GC --> MS[menu_system_init]
+        GC --> N[Welcome Screen]
+        N --> O[Hierarchical Menu System]
     end
 
-    subgraph "Menu System"
-        O --> M1[oled_show_menu]
-        M1 --> M2[oled_menu_handle_input]
-        M2 --> |"Joystick/D-Pad Movement"| M3[handle_menu_navigation]
-        M2 --> |"Selection Button"| M4[handle_menu_selection]
-        M4 --> |"Game Selected"| P
+    subgraph "Hierarchical Menu Navigation"
+        O --> O1[Main Menu: Single/Multiplayer]
+        O1 --> |"Single Player"| O2[Single Player Games Menu]
+        O1 --> |"Multiplayer"| O3{WiFi Connected?}
+        O3 --> |"Yes"| O4[Multiplayer Games Menu]
+        O3 --> |"No"| O5[WiFi Error State]
+        O2 --> |"Select Game"| P[Game Loop]
+        O4 --> |"Select Game"| P
+        O5 --> |"Button2"| O1
     end
 
-    subgraph "Game Engine"
+    subgraph "Game Engine Integration"
         P --> G1[game_engine_init]
+        G1 --> G1N[game_engine_network_init]
         G1 --> G2[Game Loop Processing]
         G2 --> G3[game_engine_handle_buttons]
         G3 --> G4[game_engine_update]
+        G4 --> G4N[game_engine_network_check_errors]
         G4 --> G5[game_engine_render]
+        G5 --> G5N[game_engine_network_render_error]
         G5 --> |"Continue"| G2
         G5 --> |"Game Over"| G6[game_engine_render_countdown]
         G6 --> |"Countdown Complete"| G7[game_engine_cleanup]
+        G7 --> G7N[game_engine_network_cleanup]
         G7 --> O
+        G4N --> |"Network Error Timeout"| G7
     end
 
     subgraph "Display System"
-        G5 --> D1[draw_status_bar]
+        G5 --> D1[display_manager_draw_status_bar]
         G5 --> D2[game-specific render]
-        G5 --> D3[display_update]
+        G5 --> D3[display_manager_update]
+        MS --> D4[menu_system_render]
+        D4 --> D1
+        D4 --> D3
     end
 
     subgraph "Input Handling"
         I1[joystick_get_status] --> G4
         I2[d_pad_get_status] --> G4
         I3[push_button_get_state] --> G3
+        I4[menu input] --> MS
+    end
+
+    subgraph "Network Error Handling"
+        W1[serial_comm_has_network_error] --> G4N
+        W2[serial_comm_get_error_message] --> G5N
+        G4N --> |"Error Detected"| G5N
     end
 
     subgraph "Networking"
-        W1[serial_comm_process_messages] --> W2[serial_comm_is_wifi_connected]
-        W2 --> W3[serial_comm_send_at_command]
+        W3[serial_comm_process_messages] --> W4[serial_comm_is_wifi_connected]
+        W4 --> W5[serial_comm_send_at_command]
+        W4 --> O3
     end
+```
+
+### System State Machine
+
+The application follows a hierarchical state machine:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Welcome
+    Welcome --> Menu : Any Input
+
+    state Menu {
+        [*] --> MainMenu
+        MainMenu --> SinglePlayerMenu : Select Single Player
+        MainMenu --> MultiplayerMenu : Select Multiplayer (WiFi Check)
+        SinglePlayerMenu --> MainMenu : Back Navigation (Button2)
+        MultiplayerMenu --> MainMenu : Back Navigation (Button2)
+        MultiplayerMenu --> WiFiError : WiFi Connection Failed
+    }
+
+    Menu --> GameActive : Select Game
+    GameActive --> GameOver : Lives = 0
+    GameOver --> Menu : Auto Return (10s countdown)
+    GameActive --> Menu : Long Press Button2 (≥2s)
+    GameActive --> GameActive : Short Press Button2 (≤1.2s, Reset)
+    GameActive --> Menu : Network Error Timeout (3s)
+
+    Menu --> WiFiError : WiFi Check Failed
+    WiFiError --> Menu : Button2 Press
+
+    state Error {
+        WiFiError
+        MenuError
+        SystemError
+    }
+    Error --> Menu : Button2 Press
 ```
 
 ### Communication Architecture
 
-As shown below, the main system (STM32) checks for a wifi connection after initialization via the ESP32 module. It is responsible to connect to a WiFi access point and a web-socket server, and notify the connection status to STM32.
+The system includes comprehensive networking with error handling:
 
 ```mermaid
 flowchart TD
     subgraph "Handheld Console"
         A[STM32 MCU] --> B[ESP32 WiFi Module]
-        A <--> C[Display]
-        A <--> D[Joystick/D-pad]
-        A <--> E[Audio]
+        A <--> C[Display Manager]
+        A <--> D[Input System]
+        A <--> E[Audio System]
+
+        subgraph "Game Engine"
+            GE[game_engine]
+            GEN[game_engine_network]
+        end
+
+        A <--> GE
+        GE <--> GEN
+        GEN <--> B
     end
 
     subgraph "Network"
@@ -146,11 +259,13 @@ flowchart TD
     end
 
     A <-.-> I[Game State Manager]
+
+    subgraph "Network Error Flow"
+        GEN --> |"Connection Lost"| K[Error Detection]
+        K --> |"3s Timeout"| L[Return to Menu]
+        K --> |"Connection Restored"| M[Clear Error State]
+    end
 ```
-
-### Power Management Architecture
-
-To be added later
 
 ### Memory Management Architecture
 
@@ -164,8 +279,18 @@ The system uses a **static allocation strategy** for predictable memory usage:
 Example from the codebase:
 
 ```c
-static MenuItem current_menu[MAX_MENU_ITEMS] = { 0 };
+// Menu system static allocation
+static MenuItem main_menu[] = { /* ... */ };
+static MenuItem single_player_menu[] = { /* ... */ };
+static MenuState main_menu_state;
+
+// Game engine static variables
+static uint32_t game_over_start_time = 0;
 static bool require_full_refresh = true;
+
+// Network error handling static state
+static bool network_error_displayed = false;
+static uint32_t network_error_start_time = 0;
 ```
 
 This approach ensures:
@@ -177,49 +302,63 @@ This approach ensures:
 
 ### Key Architectural Features
 
-**1. Modular Design with Function Pointers**
+**1. Layered Application Coordination**
 
-- Games implement a standard interface through function pointers in the game engine
-- Enables easy addition of new games without modifying core engine code
-- Clean separation between game-specific logic and common functionality
+- `console_ui` provides clean API facade for main.c integration
+- `game_controller` manages application state and coordinates between modules
+- `menu_system` handles hierarchical navigation with WiFi-aware multiplayer support
+- Clear separation between application logic, UI abstraction, and hardware
 
-**2. Central Coordination**
+**2. Hierarchical Menu System**
 
-- `main.c` acts as the system coordinator
-- Manages transitions between menu and game modes
-- Handles overall application flow and state management
+- Three-tier menu structure: Main → Game Mode → Specific Games
+- WiFi connection checking before multiplayer menu access
+- Back navigation support with proper state management
+- Error states with graceful recovery
 
-**3. Hardware Abstraction**
+**3. Enhanced Game Engine Architecture**
 
-- Driver abstraction layer ensures testability
-- Core game logic interacts with hardware through abstraction layer
-- Supports different display types (OLED/LCD) through unified interface
+- Function pointer interface for pluggable games (joystick and D-pad support)
+- Integrated network error handling through `game_engine_network` module
+- Automatic error recovery and timeout-based menu return
+- Common game state management with proper lifecycle control
 
-**4. Input System Integration**
+**4. Priority-Based Input Handling**
 
-- Unified input handling for joystick, D-pad, and buttons
-- Debouncing implemented at driver level
-- Input routing to appropriate modules based on system state
+- Hardware buttons take precedence over joystick/D-pad inputs
+- Context-sensitive input routing based on application state
+- Input throttling to prevent UI spam and improve responsiveness
 
-**5. Communication Module**
+**5. Comprehensive Error Management**
 
-- Independent ESP32 handling for WiFi operations
-- UART-based communication with main controller
-- Periodic network status monitoring and reporting
+- Multiple error types: WiFi, Menu, System errors
+- User feedback during error conditions with clear messaging
+- Automatic recovery to known good states (main menu)
+- Network error detection with configurable timeouts
 
-### Performance Optimizations
+**6. Performance Optimizations**
 
-- **Frame Rate Throttling**: Consistent game timing through controlled update frequency
-- **Menu Refresh Throttling**: Prevents excessive UI updates for better responsiveness
-- **Dirty Rectangle Rendering**: Display driver implements optimization internally
-- **Selective Screen Updates**: Full refresh only when necessary (state changes, transitions)
+- **Frame Rate Control**: Consistent game timing through FRAME_RATE configuration
+- **Input Throttling**: Menu updates throttled to 100ms intervals
+- **Selective Rendering**: Full screen refresh only on state changes
+- **Status Bar Updates**: Periodic updates (1000ms) to reduce overhead
+- **Partial Menu Updates**: Only redraw changed menu items when possible
 
-<!-- ### Future Extensibility
+### Hardware Abstraction Benefits
+
+- **Display Agnostic**: Works with OLED/LCD through display_manager abstraction
+- **Input Method Flexible**: Supports joystick, D-pad, and button combinations
+- **Network Module Independent**: ESP32 communication abstracted through serial_comm
+- **Testable Design**: Driver abstraction layer enables unit testing
+
+### Future Extensibility
 
 The modular architecture supports:
 
-- Easy addition of new games through the game engine interface
-- New input devices through the input abstraction layer
-- Different display technologies through the display abstraction
-- Enhanced networking features through the communication module
-- Independent testing of individual modules -->
+- **Easy Game Addition**: New games implement GameEngine interface with network support
+- **Input Device Expansion**: New input devices through input abstraction layer
+- **Display Technology Changes**: Different displays through display_manager abstraction
+- **Enhanced Networking**: Extended multiplayer features through communication module
+- **Independent Module Testing**: Each module can be tested in isolation
+
+This architecture provides a robust, maintainable, and extensible foundation for the gaming console while supporting both single-player and networked multiplayer gaming scenarios.
