@@ -7,6 +7,7 @@ typedef struct {
     void (*init)(void);              // Initialize game state
     void (*render)(void);            // Draw game state
     void (*cleanup)(void);           // Cleanup resources
+    void (*show_game_over_message)(void); // Displays a custom game over message
 
     // Union for different update function signatures
     union {
@@ -40,6 +41,7 @@ GameEngine snake_game_engine = {
     .update_func.update_dpad = snake_update_dpad,  // Snake uses D-pad
     .render = snake_render,
     .cleanup = snake_cleanup,
+    .show_game_over_message = snake_show_game_over_message,
     .is_d_pad_game = true,
     .game_data = &snake_state
 };
@@ -50,6 +52,7 @@ GameEngine pacman_game_engine = {
     .update_func.update_joystick = pacman_update_joystick,  // Pacman uses joystick
     .render = pacman_render,
     .cleanup = pacman_cleanup,
+    .show_game_over_message = pacman_show_game_over_message,
     .is_d_pad_game = false,
     .game_data = &pacman_state
 };
@@ -62,7 +65,7 @@ The `base_state` struct contains fields common to all games:
 ```c
 struct {
     uint32_t score;      // Player's current score
-    uint8_t lives;       // Remaining lives (initialized to 3)
+    uint8_t lives;       // Remaining lives (initialized to DEFAULT_LIVES)
     bool paused;         // Game pause state
     bool game_over;      // Game over condition
     bool is_reset;       // Reset request flag
@@ -143,10 +146,15 @@ if (PB_Driver_ReadPin2() && !button2_being_held) {
 if (!PB_Driver_ReadPin2() && button2_being_held) {
     uint32_t hold_duration = current_time - button2_press_start_time;
 
-    if (hold_duration <= BUTTON_RESTART_MAX_DURATION) {
-        engine->base_state.is_reset = true;  // Short press: Reset
-    } else if (hold_duration >= BUTTON_MENU_MIN_DURATION) {
+    if (hold_duration <= BUTTON_RESTART_MAX_DURATION) {  // ≤ 1.2s
+        if (!engine->base_state.game_over) {
+            engine->base_state.is_reset = true;  // Short press: Reset
+            require_full_refresh = true;
+            game_engine_network_cleanup();  // Clear network errors on reset
+        }
+    } else if (hold_duration >= BUTTON_MENU_MIN_DURATION) {  // ≥ 2.0s
         engine->return_to_main_menu = true;  // Long press: Menu
+        require_full_refresh = true;
     }
     button2_being_held = false;
 }
@@ -162,21 +170,23 @@ void game_engine_render_countdown(GameEngine* engine) {
 
     // Only update text when second changes (optimization)
     if (current_second != last_second) {
+        // Only show countdown message between 5-10 seconds
         if (elapsed_time >= RETURN_MESSAGE_START_TIME &&
             elapsed_time < GAME_OVER_MESSAGE_TIME) {
 
             uint32_t remaining_secs = (GAME_OVER_MESSAGE_TIME - elapsed_time) / 1000;
-            char countdown_msg[32];
+            char countdown_msg[64];
             snprintf(countdown_msg, sizeof(countdown_msg),
-                "Returning to main\n menu in: %lu", remaining_secs + 1);
+                "Returning to main menu in: %lu", remaining_secs + 1);
 
-            // Display with appropriate font for LCD/OLED
-            #ifdef DISPLAY_MODULE_LCD
-                display_write_string_centered(countdown_msg, Font_11x18, 45, DISPLAY_WHITE);
-            #else
-                display_write_string_centered(countdown_msg, Font_7x10, 45, DISPLAY_WHITE);
-            #endif
+            display_manager_show_centered_message(countdown_msg, 45);
         }
+        last_second = current_second;
+    }
+
+    if (elapsed_time >= GAME_OVER_MESSAGE_TIME) {
+        engine->countdown_over = true;  // Set true when countdown is complete
+        return;
     }
 }
 ```
@@ -190,22 +200,50 @@ void game_engine_render(GameEngine* engine) {
     // Track state changes for optimization
     static bool was_paused = false;
     static bool was_game_over = false;
+    static bool was_network_error = false;
 
+    bool current_network_error = game_engine_network_has_error();
     bool state_changed = (was_paused != engine->base_state.paused) ||
-                        (was_game_over != engine->base_state.game_over);
+                        (was_game_over != engine->base_state.game_over) ||
+                        (was_network_error != current_network_error);
 
     // Only clear screen when necessary
     if (state_changed || require_full_refresh) {
-        display_clear();
+        display_manager_clear_screen();
         require_full_refresh = false;
     }
 
     // Call game-specific render (uses dirty rectangles internally)
     engine->render();
 
-    // ... overlay pause/game over text ...
+    // Render network error if present
+    if (current_network_error) {
+        game_engine_network_render_error();
+    }
 
-    display_update();
+    // Render paused message if game is paused
+    if (engine->base_state.paused) {
+        game_engine_render_paused_message();
+    }
+
+    // Show custom game over message only once when state first changes
+    if (engine->base_state.game_over && !was_game_over) {
+        if (engine->show_game_over_message) {
+            engine->show_game_over_message();
+        }
+    }
+
+    // Render countdown if in game over state
+    if (engine->base_state.game_over) {
+        game_engine_render_countdown(engine);
+    }
+
+    // Update state tracking
+    was_paused = engine->base_state.paused;
+    was_game_over = engine->base_state.game_over;
+    was_network_error = current_network_error;
+
+    display_manager_update();
 }
 ```
 
@@ -214,7 +252,125 @@ void game_engine_render(GameEngine* engine) {
 1. **Conditional Screen Clear**: Only clears when state changes
 2. **Static State Tracking**: Compares current vs previous states
 3. **Force Refresh Flag**: Ensures clean display after major transitions
-4. **Dirty Rectangle Support**: Game-specific renders only update changed areas
+4. **Network Error Tracking**: Includes network state in change detection
+5. **Dirty Rectangle Support**: Game-specific renders only update changed areas
+
+#### Network Error Handling Implementation
+
+The game engine includes integrated network error handling for multiplayer games through the `game_engine_network` module:
+
+```c
+// Static variables for network error state
+static bool network_error_displayed = false;
+static uint32_t network_error_start_time = 0;
+static uint32_t last_network_error_check = 0;
+
+// Configuration constants
+static const uint32_t NETWORK_ERROR_CHECK_INTERVAL_MS = 1000; // Check every second
+static const uint32_t NETWORK_ERROR_EXIT_DELAY_MS = 3000; // Exit after 3 seconds
+```
+
+**Network Error Detection:**
+
+```c
+void game_engine_network_check_errors(GameEngine* engine) {
+    uint32_t current_time = get_current_ms();
+
+    // Don't check too frequently
+    if (current_time - last_network_error_check < NETWORK_ERROR_CHECK_INTERVAL_MS) {
+        return;
+    }
+    last_network_error_check = current_time;
+
+    // Check if serial_comm has detected a network error
+    if (serial_comm_has_network_error()) {
+        if (!network_error_displayed) {
+            // Start error display timer
+            network_error_displayed = true;
+            network_error_start_time = current_time;
+        } else {
+            // Check if we should exit the game
+            uint32_t error_duration = current_time - network_error_start_time;
+            if (error_duration >= NETWORK_ERROR_EXIT_DELAY_MS) {
+                engine->return_to_main_menu = true;
+            }
+        }
+    } else {
+        // Network error cleared
+        if (network_error_displayed) {
+            clear_network_error_display();
+        }
+    }
+}
+```
+
+**Network Error Rendering:**
+
+```c
+void game_engine_network_render_error(void) {
+    if (!network_error_displayed) return;
+
+    uint32_t current_time = get_current_ms();
+    uint32_t error_duration = current_time - network_error_start_time;
+
+    if (error_duration < NETWORK_ERROR_EXIT_DELAY_MS) {
+        // Get error message from serial communication module
+        const char* error_message = serial_comm_get_error_message();
+
+        // Show connection lost message for first 2 seconds
+        if (error_duration < 2000) {
+            if(error_message) {
+                display_manager_show_centered_message(error_message, DISPLAY_HEIGHT/2 - 20);
+            }
+        } else {
+            // Show exit countdown for remaining time
+            uint32_t remaining_ms = NETWORK_ERROR_EXIT_DELAY_MS - error_duration;
+            uint32_t remaining_seconds = (remaining_ms / 1000) + 1;
+
+            char exit_msg[64];
+            snprintf(exit_msg, sizeof(exit_msg), "Returning to menu in %lu...", remaining_seconds);
+
+            if(error_message) {
+                display_manager_show_centered_message(error_message, DISPLAY_HEIGHT/2 - 20);
+            }
+            display_manager_show_centered_message(exit_msg, DISPLAY_HEIGHT/2);
+        }
+    }
+}
+```
+
+**Network Integration in Game Lifecycle:**
+
+```c
+// Initialize network handling
+void game_engine_init(GameEngine* engine) {
+    // ... other initialization ...
+    game_engine_network_init();
+    // ... continue initialization ...
+}
+
+// Check for network errors every update
+void game_engine_update(GameEngine* engine, void* input_data) {
+    // ... handle buttons ...
+    game_engine_network_check_errors(engine);
+    // ... continue update logic ...
+}
+
+// Clean up network resources
+void game_engine_cleanup(GameEngine* engine) {
+    // ... other cleanup ...
+    game_engine_network_cleanup();
+    // ... continue cleanup ...
+}
+```
+
+**Key Network Features:**
+
+1. **Non-blocking Error Detection**: Checks every 1000ms to avoid performance impact
+2. **Graceful Error Display**: Shows connection lost message before forcing exit
+3. **Automatic Recovery**: Clears error state when connection restored
+4. **User Feedback**: Clear countdown messaging with remaining time
+5. **Integration with Reset**: Network errors are cleared on game reset
 
 #### Memory Management
 
@@ -250,11 +406,17 @@ if (engine && engine->init) {
 if (engine->update_func.update_dpad != NULL) {
     engine->update_func.update_dpad(*dpad_status);
 }
+
+// Check for custom game over message function
+if (engine->show_game_over_message) {
+    engine->show_game_over_message();
+}
 ```
 
 #### Threading Considerations
 
 - Follows a single threaded design as all game engine functions called from main thread
 - Button state tracking uses simple flags and timestamps
+- Network error checking uses time-based intervals to prevent blocking
 
-This implementation provides a robust, efficient game engine suitable for embedded systems while maintaining clean separation between common functionality and game-specific logic.
+This implementation provides a robust, efficient game engine suitable for embedded systems while maintaining clean separation between common functionality and game-specific logic. The integrated network error handling ensures reliable multiplayer game operation with graceful error recovery.
