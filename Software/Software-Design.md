@@ -7,8 +7,3 @@ This page describes the software design of each module mentioned in [Module Inte
 3. [Game Engine](Game-Engine-Design)
 4. [Driver Abstraction Layer](Driver-Abstraction-Layer-Design)
 5. [Communication Layer](Communication-Layer-Design)
-   1. [Protocol Specification](Communication-Protocol-Specification-Design)
-   2. [Network Management](Communication-Network-Management-Design)
-   3. [Game Data Flow](Communication-Game-Data-Flow-Design)
-   4. [State Management](Communication-State-Management-Design)
-   5. [Integration](Communication-Integration-Design)
