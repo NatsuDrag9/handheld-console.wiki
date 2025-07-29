@@ -11,3 +11,4 @@ This page describes the software design of each module mentioned in [Module Inte
    2. [Network Management](Communication-Network-Management-Design)
    3. [Game Data Flow](Communication-Game-Data-Flow-Design)
    4. [State Management](Communication-State-Management-Design)
+   5. [Integration](Communication-Integration-Design)
