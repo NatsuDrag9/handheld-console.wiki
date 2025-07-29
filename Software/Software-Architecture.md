@@ -71,6 +71,35 @@ graph TD
     DAL --> ThirdParty
 ```
 
+### Games Architecture Overview
+
+The console supports two categories of games with distinct architectural patterns:
+
+#### Single Player Games
+
+- **Architecture**: Direct GameEngine interface implementation with helper function support
+- **Execution**: Offline operation with immediate input response and local state management
+- **File Structure**: Single game file (`<game>_game.h/.c`) plus shared helper functions
+
+#### Multiplayer Games
+
+- **Architecture**: Modular 4-file structure for separation of concerns
+- **Execution**: Network-dependent with client-server state synchronization
+- **File Structure**:
+  - `<game>_main.h/.c` - Game engine integration and lifecycle
+  - `<game>_core.h/.c` - Core game logic and state management
+  - `<game>_network.h/.c` - Network protocol and synchronization
+  - `<game>_render.h/.c` - Rendering pipeline and visual effects
+
+#### Helper Functions Architecture
+
+- **Location**: `Game_Engine/Games/Helpers/`
+- **Purpose**: Shared game mechanics and utilities across single/multiplayer implementations
+- **Design**: Stateless, hardware-independent functions for maximum reusability
+- **Examples**: Movement algorithms, collision detection, sprite rendering, coordinate utilities
+
+For detailed games architecture and implementation, see [Games Design](Games-Design).
+
 ### System Coordinator Architecture
 
 The application entry point follows a layered coordination pattern:

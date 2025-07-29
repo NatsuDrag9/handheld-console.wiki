@@ -7,3 +7,4 @@ This page describes the software design of each module mentioned in [Module Inte
 3. [Game Engine](Game-Engine-Design)
 4. [Driver Abstraction Layer](Driver-Abstraction-Layer-Design)
 5. [Communication Layer](Communication-Layer-Design)
+6. [Games](Games-Design)
