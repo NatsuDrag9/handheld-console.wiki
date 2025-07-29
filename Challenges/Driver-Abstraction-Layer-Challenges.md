@@ -43,7 +43,7 @@ The core problem across the main menu and games involved inefficient refresh han
    - Added periodic border redrawing to catch edge cases
    - Adjusted status area clearing to avoid erasing the border
 
-3. Game Management and Menu System (`oled.c`):
+3. Game Management and Menu System:
 
    - Added input throttling to prevent excessive menu refreshes (50ms / 20Hz rate)
    - Implemented selective redrawing for menu items rather than full screen refreshes

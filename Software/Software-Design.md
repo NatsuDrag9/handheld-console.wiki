@@ -6,3 +6,4 @@ This page describes the software design of each module mentioned in [Module Inte
 2. [System Co-ordinator and Application Entry Point](System-Coordinator-Design)
 3. [Game Engine](Game-Engine-Design)
 4. [Driver Abstraction Layer](Driver-Abstraction-Layer-Design)
+5. [Communication Layer](Communication-Layer-Design)

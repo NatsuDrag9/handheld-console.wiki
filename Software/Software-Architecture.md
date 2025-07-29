@@ -13,10 +13,10 @@ The system comprises of the following modules:
 - **System Initialization Module** - Initializes the core system peripherals to run the application as well as the console peripherals that interact with the user
 - **System Coordinator and Application Entry Point** - The high-level application modules (`console_ui`, `game_controller`, `menu_system`) that coordinate system behavior and manage application state
 - **Game Engine Module** - Provides unified interface for games through function pointers, manages common game state, and handles network error recovery
-- **Display Management Module** - Handles display updates to the screen
+- **Display & Menu Management Module** - Handles display updates, menu navigation, and user interface
 - **Input System Module** - Manages joystick, D-pad, and button inputs with debouncing
 - **Audio System Module** - Handles sound effects and audio output
-- **Communication Module** - Manages ESP32 WiFi communication and networking
+- **Communication Module** - Manages distributed STM32-ESP32 communication for WiFi connectivity and multiplayer gaming
 - **Driver Abstraction Layer** - An abstraction layer over HAL and 3rd party firmware to ensure testability. The game engine core logic uses this layer to interact with the hardware
 
 ### Module Interaction Architecture
@@ -227,45 +227,46 @@ stateDiagram-v2
 
 ### Communication Architecture
 
-The system includes comprehensive networking with error handling:
+The system implements a distributed communication architecture spanning STM32 and ESP32 microcontrollers:
 
 ```mermaid
 flowchart TD
-    subgraph "Handheld Console"
-        A[STM32 MCU] --> B[ESP32 WiFi Module]
-        A <--> C[Display Manager]
-        A <--> D[Input System]
-        A <--> E[Audio System]
-
-        subgraph "Game Engine"
-            GE[game_engine]
-            GEN[game_engine_network]
-        end
-
-        A <--> GE
-        GE <--> GEN
-        GEN <--> B
+    subgraph "STM32 Gaming Console"
+        A[Game Engine] --> B[serial_comm API]
+        B --> C[Protocol Management]
+        C --> D[UART Hardware]
     end
 
-    subgraph "Network"
-        B <--> F[WiFi Access Point]
-        F <--> G[Web Server]
+    subgraph "ESP32 WiFi Module"
+        E[UART Interface] --> F[Protocol Translation]
+        F --> G[WebSocket Client]
+        G --> H[WiFi Management]
     end
 
-    subgraph "Web Application"
-        G <--> H[WebSocket Server]
-        H <--> I[Game State Manager]
-        I <--> J[Browser Client]
+    subgraph "Network Infrastructure"
+        I[WiFi Access Point]
+        J[Game Server]
+        K[Web Clients]
     end
 
-    A <-.-> I[Game State Manager]
+    D -.->|Binary Protocol| E
+    H --> I
+    G --> J
+    J --> K
 
-    subgraph "Network Error Flow"
-        GEN --> |"Connection Lost"| K[Error Detection]
-        K --> |"3s Timeout"| L[Return to Menu]
-        K --> |"Connection Restored"| M[Clear Error State]
-    end
+    style A fill:#e8f5e8
+    style H fill:#fff3e0
+    style J fill:#e1f5fe
 ```
+
+The communication module enables:
+
+- **WiFi Connectivity**: ESP32 manages WiFi connection with automatic reconnection
+- **Multiplayer Gaming**: Real-time game data exchange with web-based players
+- **Protocol Translation**: Seamless conversion between UART binary and WebSocket MessagePack protocols
+- **Distributed Error Handling**: Coordinated error detection and recovery across both microcontrollers
+
+For detailed communication system design and implementation, see [Communication Layer](Communication-Layer-Design).
 
 ### Memory Management Architecture
 
