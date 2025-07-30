@@ -377,7 +377,7 @@ static void snake_update_dpad(DPAD_STATUS dpad_status) {
 
 ### Rendering Implementation
 
-Single player games implement game-specific rendering optimizations using the sprite system for consistent visual output. Each game creates its own rendering functions tailored to its specific needs. For detailed rendering implementation, see the specific game implementation files - for example, read [Snake Game Implementation](SP-Snake-Game-Implementation).
+Single player games implement game-specific rendering optimizations using the sprite system for consistent visual output. Each game creates its own rendering functions tailored to its specific needs. For detailed rendering implementation, see the specific game implementation files - for example, read [Snake Game Implementation](Sp-Snake-Game-Implementation).
 
 ## Multiplayer Implementation Pattern
 
@@ -509,6 +509,6 @@ This integration pattern ensures games can be easily added to the system by impl
 
 For detailed implementation of specific games:
 
-- [Snake Game Implementation](SP-Snake-Game-Implementation) - Complete single player snake game walkthrough
-- [Multiplayer Snake Game Implementation](MP-Snake-Game-Implementation) - Network-enabled snake game (when implemented)
-- [Additional games as implemented...]
+- [Snake Game Implementation](Sp-Snake-Game-Implementation) - Complete single player snake game walkthrough
+- [Multiplayer Snake Game Implementation](Mp-Snake-Game-Implementation) - Network-enabled snake game (when implemented)
+<!-- - [Additional games as implemented...] -->

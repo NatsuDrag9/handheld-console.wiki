@@ -102,7 +102,7 @@ typedef struct {
 - **Helper Integration**: Leverage shared algorithms for common operations
 - **Memory Efficient**: Static allocation with fixed-size data structures
 
-**Example**: See [Snake Game Design](SP-Snake-Game-Design)
+**Example**: See [Snake Game Design](Sp-Snake-Game-Design)
 
 ## Multiplayer Games Design
 
@@ -296,3 +296,11 @@ Each game has its own set of helper functions which implement shared game mechan
 8. **Test Network Edge Cases**: Validate behavior under various network conditions
 
 <!-- To Do: Add Testing and Debugging if required cause I may follow the same pattern across the application -->
+
+## Game-Specific Design Details
+
+For detailed design of each game:
+
+- [Snake Game Design](Sp-Snake-Game-Design) - Complete single player snake game walkthrough
+- [Multiplayer Snake Game Design](Mp-Snake-Game-Design) - Network-enabled multiplayer snake game
+<!-- - [Additional games as implemented...] -->
