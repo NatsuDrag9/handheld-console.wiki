@@ -11,6 +11,246 @@ The Snake game implementation consists of:
 - **Data Structures**: `game_types.h` - Common position and coordinate types
 - **Sprite Integration**: Snake head animation, body segments, and food sprites
 
+## Sprite Implementation Details
+
+The Snake game's sprite system demonstrates the practical implementation of the modular sprite architecture, with `snake_sprite.h/.c` providing all visual elements needed for the game.
+
+### Sprite Module Structure
+
+**Header File (`snake_sprite.h`):**
+
+```c
+#ifndef INC_SPRITES_SNAKE_SPRITE_H_
+#define INC_SPRITES_SNAKE_SPRITE_H_
+
+#include "Sprites/sprite.h"
+
+// Snake sprites - extern declarations for use in other files
+extern const Sprite snake_head_sprite;
+extern const Sprite snake_body_sprite;
+extern const Sprite snake_head_frames[];
+extern const Sprite food_sprite;
+
+// Animated snake head (for tongue flicking animation)
+extern AnimatedSprite snake_head_animated;
+
+#endif /* INC_SPRITES_SNAKE_SPRITE_H_ */
+```
+
+### Hardware-Adaptive Bitmap Implementation
+
+**LCD Display Bitmaps (16x16 pixels):**
+
+```c
+#ifdef DISPLAY_MODULE_LCD
+// Snake head bitmap with detailed eyes and features
+static const uint8_t snake_head_bitmap[] = {
+    0x0F, 0xF0, 0x3F, 0xFC, 0x7F, 0xFE, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFE, 0x7F, 0xF2, 0x7F, 0xF3, 0xFF,
+    0xFF, 0xFF, 0xFE, 0x7F, 0xFE, 0x7F, 0xFF, 0xFF,
+    0xFF, 0xFF, 0x7F, 0xFE, 0x3F, 0xFC, 0x0F, 0xF0
+};
+
+// Snake head with tongue out - second animation frame
+static const uint8_t snake_head_tongue_bitmap[] = {
+    0x0F, 0xF0, 0x3F, 0xFC, 0x7F, 0xFE, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFE, 0x7F, 0xF2, 0x7F, 0xF3, 0xFF,
+    0xFF, 0xFF, 0xFE, 0x7F, 0xFE, 0x7F, 0xFF, 0xFF,
+    0xFF, 0xFF, 0x7F, 0xFE, 0x3F, 0xFC, 0x0F, 0xF1  // Tongue bit
+};
+
+// Snake body segment - filled rectangle with rounded edges
+static const uint8_t snake_body_bitmap[] = {
+    0x0F, 0xF0, 0x3F, 0xFC, 0x7F, 0xFE, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF, 0x7F, 0xFE, 0x3F, 0xFC, 0x0F, 0xF0
+};
+
+// Food bitmap - apple shape with stem
+static const uint8_t food_bitmap[] = {
+    0x00, 0x00, 0x01, 0x80, 0x03, 0xC0, 0x03, 0xC0,
+    0x07, 0xE0, 0x0F, 0xF0, 0x1F, 0xF8, 0x3F, 0xFC,
+    0x7F, 0xFE, 0x7F, 0xFE, 0x7F, 0xFE, 0x3F, 0xFC,
+    0x1F, 0xF8, 0x0F, 0xF0, 0x07, 0xE0, 0x03, 0xC0
+};
+
+#else
+```
+
+**OLED Display Bitmaps (8x8 pixels):**
+
+```c
+// Snake head bitmap with vertically aligned eyes
+static const uint8_t snake_head_bitmap[] = {
+    0x7E, // 01111110  - Rounded top
+    0xFF, // 11111111  - Full width
+    0xE7, // 11100111  - Two eyes vertically aligned
+    0xFF, // 11111111
+    0xFF, // 11111111
+    0xE7, // 11100111  - Two eyes vertically aligned
+    0xFF, // 11111111
+    0x7E  // 01111110  - Rounded bottom
+};
+
+// Snake head with tongue out
+static const uint8_t snake_head_tongue_bitmap[] = {
+    0x7E, // 01111110
+    0xFF, // 11111111
+    0xE7, // 11100111  - Eyes
+    0xFF, // 11111111
+    0xFF, // 11111111
+    0xE7, // 11100111  - Eyes
+    0xFF, // 11111111
+    0x7F  // 01111111  - Tongue on right edge
+};
+
+// Snake body segment - solid filled square
+static const uint8_t snake_body_bitmap[] = {
+    0xFF, // 11111111
+    0xFF, // 11111111
+    0xFF, // 11111111
+    0xFF, // 11111111
+    0xFF, // 11111111
+    0xFF, // 11111111
+    0xFF, // 11111111
+    0xFF  // 11111111
+};
+
+// Food bitmap - apple shape scaled for 8x8
+static const uint8_t food_bitmap[] = {
+    0x18, // 00011000 - Stem
+    0x3C, // 00111100 - Top curve
+    0x7E, // 01111110 - Upper body
+    0xFF, // 11111111 - Middle
+    0xFF, // 11111111 - Middle
+    0x7E, // 01111110 - Lower body
+    0x3C, // 00111100 - Bottom curve
+    0x18  // 00011000 - Base
+};
+#endif
+```
+
+### Sprite Instance Definitions
+
+**Static Sprite Instances:**
+
+```c
+// Define the individual sprite frames
+const Sprite snake_head_frame1 = {
+    .bitmap = snake_head_bitmap,
+    .width = SPRITE_SIZE,
+    .height = SPRITE_SIZE
+};
+
+const Sprite snake_head_frame2 = {
+    .bitmap = snake_head_tongue_bitmap,
+    .width = SPRITE_SIZE,
+    .height = SPRITE_SIZE
+};
+
+const Sprite snake_body_sprite = {
+    .bitmap = snake_body_bitmap,
+    .width = SPRITE_SIZE,
+    .height = SPRITE_SIZE
+};
+
+const Sprite food_sprite = {
+    .bitmap = food_bitmap,
+    .width = SPRITE_SIZE,
+    .height = SPRITE_SIZE
+};
+```
+
+**Animation Frame Array:**
+
+```c
+// Array of animation frames for snake head
+const Sprite snake_head_frames[] = {
+    snake_head_frame1,    // Normal head
+    snake_head_frame2     // Head with tongue out
+};
+```
+
+**Animated Sprite Instance:**
+
+```c
+// Animated snake head sprite with global scope
+AnimatedSprite snake_head_animated = {
+    .frames = snake_head_frames,
+    .num_frames = 2,
+    .current_frame = 0,
+    .frame_delay = 500,     // 500ms between frames
+    .last_update = 0
+};
+```
+
+### Animation Management Implementation
+
+**Animation Update in Game Loop:**
+
+```c
+// From snake_game.c - in the main update function
+static void snake_update_dpad(DPAD_STATUS dpad_status) {
+    // ... game logic ...
+
+    // Update sprite animations independently of game movement timing
+    animated_sprite_update(&snake_head_animated);
+}
+```
+
+**Animation State Management:**
+
+The animation system automatically handles:
+
+- **Frame Cycling**: Transitions between normal and tongue-out frames
+- **Timing Control**: 500ms delay provides pleasant animation speed
+- **Continuous Loop**: Animation runs throughout gameplay
+- **Integration**: Works seamlessly with sprite rotation system
+
+### Memory Layout and Performance
+
+**Static Memory Allocation:**
+
+```c
+// All sprite data is statically allocated
+// Total memory footprint for Snake sprites:
+// - 4 bitmap arrays (size varies by display type)
+// - 4 Sprite structures (16 bytes each)
+// - 1 AnimatedSprite structure (20 bytes)
+// - 1 frame array (8 bytes)
+// Total: ~100-200 bytes depending on display type
+```
+
+**Performance Characteristics:**
+
+- **Zero Runtime Allocation**: All sprites defined at compile time
+- **Efficient Access**: Direct pointer access to sprite data
+- **Hardware Optimized**: Bitmap formats optimized for each display type
+- **Minimal Processing**: Simple bit pattern rendering
+
+### Integration with Game Systems
+
+**Coordinate System Integration:**
+
+- All sprites use SPRITE_SIZE dimensions for perfect grid alignment
+- Coordinate system matches game logic positioning
+- Rotation center calculations account for sprite dimensions
+
+**Display System Integration:**
+
+- Sprites automatically adapt to target display hardware
+- Color rendering uses display-specific color constants
+- Boundary checking handled by core sprite system
+
+**Animation Timing Integration:**
+
+- Animation updates use same timing system as game logic
+- Independent timing allows animation at different rates than movement
+- Smooth visual feedback independent of game speed changes
+
+This implementation demonstrates how game-specific sprite modules provide complete visual systems while maintaining consistency with the overall sprite architecture.
+
 ## Core Data Structures Implementation
 
 ### Snake State Structure
@@ -403,6 +643,35 @@ void snake_helper_spawn_food(Position* food, const SnakeState* snake) {
 ```c
 bool snake_helper_positions_overlap(coord_t x1, coord_t y1, coord_t x2, coord_t y2) {
     return (abs(x1 - x2) < SPRITE_SIZE && abs(y1 - y2) < SPRITE_SIZE);
+}
+```
+
+### Snake Rendering Implementation
+
+```c
+// From snake_game_helpers.c
+void snake_helper_draw_snake(const SnakeState* snake) {
+    // Calculate rotation angle based on movement direction
+    uint16_t rotation = 0;
+    switch (snake->direction) {
+    case DPAD_DIR_RIGHT: rotation = 0;   break;
+    case DPAD_DIR_DOWN:  rotation = 90;  break;
+    case DPAD_DIR_LEFT:  rotation = 180; break;
+    case DPAD_DIR_UP:    rotation = 270; break;
+    }
+
+    // Draw animated snake head with directional rotation
+    sprite_draw_rotated(&snake_head_animated.frames[snake_head_animated.current_frame],
+        snake->head_x, snake->head_y, rotation, DISPLAY_WHITE);
+
+    // Draw snake body segments using static sprite
+    for (uint8_t i = 0; i < snake->length; i++) {
+        sprite_draw(&snake_body_sprite, snake->body[i].x, snake->body[i].y, DISPLAY_WHITE);
+    }
+}
+
+void snake_helper_draw_food(const Position* food) {
+    sprite_draw(&food_sprite, food->x, food->y, DISPLAY_WHITE);
 }
 ```
 

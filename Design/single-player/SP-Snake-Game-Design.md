@@ -21,6 +21,79 @@ The Snake game is a classic arcade-style game where the player controls a snake 
 - **Achievement Level**: Score of 100+ points displays "Well Played" message
 - **Continuous Play**: No upper limit, game continues until collision
 
+## Sprite System Design
+
+The Snake game implements a dedicated sprite module (`snake_sprite.h/.c`) that provides all visual elements needed for the game, demonstrating the modular sprite architecture pattern used throughout the console.
+
+### Snake-Specific Sprite Architecture
+
+**Sprite Module Location**: `Sprites/snake_sprite.h/.c`
+
+**Design Characteristics:**
+
+- **Hardware Adaptation**: Conditional compilation for LCD (16x16) vs OLED (8x8) displays
+- **Animation Support**: Multi-frame animated snake head with tongue animation
+- **Visual Consistency**: Coordinated sprite design across all game elements
+- **Memory Efficiency**: Static bitmap data with minimal runtime overhead
+
+### Visual Element Design
+
+**Snake Head Sprite Design:**
+
+- **Animation Frames**: Two-frame animation (normal head + tongue out)
+- **Directional Rendering**: Rotation support for movement direction indication
+- **Visual Features**: Eye patterns for character appeal
+- **Hardware Variants**: Optimized bitmap designs for each display type
+
+**Snake Body Sprite Design:**
+
+- **Uniform Appearance**: Consistent body segment visual across all segments
+- **Static Rendering**: No animation needed for body segments
+- **Grid Alignment**: Perfect SPRITE_SIZE alignment for smooth movement
+
+**Food Sprite Design:**
+
+- **Apple Shape**: Classic apple design for immediate recognition
+- **High Contrast**: Optimized visibility against game background
+- **Static Sprite**: No animation for food items
+
+### Hardware Adaptation Strategy
+
+**LCD Display Configuration (16x16 pixels):**
+
+```c
+#ifdef DISPLAY_MODULE_LCD
+// More detailed sprites with higher resolution
+// Smoother curves and more visual detail
+// Larger eye features for snake head
+```
+
+**OLED Display Configuration (8x8 pixels):**
+
+```c
+#else
+// Simplified but recognizable sprite designs
+// Bold features for visibility at small size
+// Optimized bit patterns for clarity
+```
+
+### Animation Design Strategy
+
+**Snake Head Animation:**
+
+- **Frame Count**: 2 frames for subtle tongue flicking effect
+- **Timing**: 500ms between frames for pleasant animation speed
+- **Loop Type**: Continuous loop during gameplay
+- **Rotation Integration**: Animation frames work with all rotation angles
+
+**Animation State Management:**
+
+- **Global Instance**: Single animated sprite instance for snake head
+- **Update Integration**: Animation timing independent of game movement
+- **Frame Cycling**: Automatic frame progression through core sprite system
+
+### Visual Consistency Guidelines
+
 ## Architecture Design
 
 ### Single Player Pattern Implementation
@@ -174,7 +247,7 @@ current_speed = max(SNAKE_SPEED - speed_reduction, 200);
 
 1. Reduce lives by 1
 2. If lives > 0: Clear game area and reinitialize
-3. If lives = 0: Set game_over flag for cleanup
+3. If lives = 0: Set `game_over` flag for cleanup
 
 ### Food Collision System
 
@@ -218,7 +291,7 @@ current_speed = max(SNAKE_SPEED - speed_reduction, 200);
 
 ### Dirty Rectangle Strategy
 
-The Snake game implements sophisticated rendering optimization to minimize display updates and maintain smooth performance on embedded hardware.
+The Snake game implements rendering optimization to minimize display updates and maintain smooth performance on embedded hardware.
 
 **Optimization Principles:**
 
@@ -391,11 +464,11 @@ static bool first_render;                            // Initial render flag
 ```
 ┌─────────────────────────────┐
 │ Status Area (Score/Lives)   │ ← STATUS_START_Y
-├─────────────────────────────┤
+├─────────────────────────────┤ ← GAME_AREA_TOP
 │                             │
 │                             │
-│        Game Area            │ ← GAME_AREA_TOP
-│     (Snake Movement)        │
+│        Game Area            │
+│     (Snake Movement)        │ ← BORDER
 │                             │
 │                             │
 ├─────────────────────────────┤
@@ -554,6 +627,26 @@ static flags and counters;
 - Integrate with border drawing system
 - Handle display-specific optimizations
 
+### Sprite Integration Points
+
+**Helper Function Integration:**
+
+- `snake_helper_draw_snake()`: Uses both animated head and static body sprites
+- `snake_helper_draw_food()`: Uses static food sprite
+- Rotation support for directional snake head rendering
+
+**Game Loop Integration:**
+
+- Animation updates in main game update cycle
+- Sprite rendering through helper function calls
+- Consistent sprite coordinate system with game logic
+
+**Memory Layout Design:**
+
+- **Static Allocation**: All sprite data statically allocated
+- **Const Data**: Bitmap data stored in program memory
+- **Minimal Runtime**: No dynamic sprite allocation or deallocation
+
 ### Audio System Integration
 
 **Sound Effect Opportunities:**
@@ -563,7 +656,8 @@ static flags and counters;
 - Game over audio cues
 - Achievement sound for high scores
 
-## Testing and Validation Design
+<!-- To Do: Add testing later here or in a separate doc related to testing -->
+<!-- ## Testing and Validation Design
 
 ### Unit Testing Strategy
 
@@ -595,35 +689,4 @@ static flags and counters;
 - Maximum snake length (near 63 segments)
 - Rapid direction changes
 - Extended gameplay sessions
-- Edge case collision scenarios
-
-## Future Enhancement Opportunities
-
-### Gameplay Extensions
-
-**Feature Additions:**
-
-- Multiple food types with different values
-- Temporary power-ups (slow motion, invincibility)
-- Obstacles and maze elements
-- Score multipliers and combo systems
-
-### Technical Improvements
-
-**Optimization Opportunities:**
-
-- Advanced sprite animation systems
-- Particle effects for food consumption
-- Smoother movement interpolation
-- Enhanced visual feedback systems
-
-### Accessibility Enhancements
-
-**User Experience Improvements:**
-
-- Difficulty level selection
-- Colorblind-friendly color schemes
-- Customizable control schemes
-- Visual indicators for game state
-
-This design provides a comprehensive foundation for implementing an optimized, maintainable Snake game that demonstrates best practices for single-player game development on embedded systems while serving as a reference implementation for the broader games architecture.
+- Edge case collision scenarios -->
