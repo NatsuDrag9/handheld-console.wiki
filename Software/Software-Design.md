@@ -8,3 +8,5 @@ This page describes the software design of each module mentioned in [Module Inte
 4. [Driver Abstraction Layer](Driver-Abstraction-Layer-Design)
 5. [Communication Layer](Communication-Layer-Design)
 6. [Games](Games-Design)
+   1. [Single Player Snake Game](Sp-Snake-Game-Design)
+   2. [Multiplaer Snake Game](Mp-Snake-Game-Design)
